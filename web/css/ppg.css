@@ -200,6 +200,21 @@ a {
   font-size: 12px;
 }
 
+.workspace-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.network-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-warn);
+  white-space: nowrap;
+}
+
 /* Document list */
 .document-list {
   display: flex;
@@ -1446,7 +1461,7 @@ a {
 #delete-doc-modal .btn-danger {
   background: var(--accent-err);
   border: 1px solid var(--accent-err);
-  color: #ffffff;
+  color: var(--bg);
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
@@ -1506,8 +1521,8 @@ a {
   letter-spacing: 0.06em;
 }
 
-#new-doc-modal .form-control {
-  background: var(--bg);
+#new-doc-modal :is(.form-control, .form-select) {
+  background-color: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
@@ -1517,11 +1532,15 @@ a {
   transition: border-color 0.15s;
 }
 
-#new-doc-modal .form-control:focus {
-  background: var(--bg);
+#new-doc-modal :is(.form-control, .form-select):focus {
+  background-color: var(--bg);
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--selection);
   color: var(--text);
+}
+
+#new-doc-modal .form-select {
+  padding-inline-end: 32px;
 }
 
 #new-doc-modal .form-control::placeholder {

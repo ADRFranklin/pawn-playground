@@ -41,7 +41,13 @@ test('installable metadata and locally served resources support a cold offline c
   await page.evaluate(value => window.PPG.setCurrentCode(value), code);
   await page.waitForFunction(value => JSON.parse(localStorage.ppgDocuments)[0].state.doc === value, code);
 
+  await page.setViewportSize({width: 320, height: 480});
   await context.setOffline(true);
+  const offline = page.locator('#network-status');
+  await expect(offline).toBeInViewport({ratio: 1});
+  await expect(offline).toContainText('Offline');
+  await expect(page.getByRole('button', {name: 'Share code via link'})).toBeDisabled();
+  await expect(page.locator('#share-btn')).toHaveAttribute('aria-describedby', 'network-status');
   await page.reload();
   await expect(page.locator('.cm-editor')).toBeVisible();
   expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe(code);
@@ -64,6 +70,7 @@ test('installable metadata and locally served resources support a cold offline c
   await expect(page.locator('.share-toast')).toContainText('Shared links need an internet connection.');
   await context.setOffline(false);
   await expect(page.locator('#share-btn')).toBeEnabled();
+  await expect(offline).toBeHidden();
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=19">
+  <link rel="stylesheet" href="/css/ppg.css?v=20">
 </head>
 
 <body>
@@ -240,7 +240,13 @@
     </main>
     <div class="status-bar">
       <span class="document-sync-toast" id="document-sync-status" role="status"></span>
-      <span class="compile-status" id="compile-status" role="status"></span>
+      <div class="workspace-status">
+        <span class="compile-status" id="compile-status" role="status"></span>
+        <span id="network-status" class="network-status" role="status" hidden>
+          <i class="bi bi-wifi-off" aria-hidden="true"></i> Offline
+          <span class="visually-hidden">Sharing needs an internet connection.</span>
+        </span>
+      </div>
       <div class="dropdown dropup">
         <button class="shortcut-toggle dropdown-toggle" id="shortcuts-toggle" type="button" data-bs-toggle="dropdown"
           aria-controls="keyboard-shortcuts" aria-expanded="false">Shortcuts</button>
@@ -287,7 +293,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          Delete <strong id="delete-doc-name"></strong>?
+          <span id="delete-doc-verb">Delete</span> <strong id="delete-doc-name"></strong>?
+          <p id="close-preview-detail" class="mb-0 mt-2" hidden>Any unsaved edits to this preview will be lost.</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -299,7 +306,7 @@
 
   <div class="modal fade" id="new-doc-modal" tabindex="-1" aria-labelledby="new-doc-modal-label" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
+      <form class="modal-content" id="new-doc-form" novalidate>
         <div class="modal-header">
           <h5 class="modal-title" id="new-doc-modal-label"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i> New Document</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -311,12 +318,19 @@
               spellcheck="false">
             <div class="invalid-feedback">A document with that name already exists.</div>
           </div>
+          <div class="document-template mt-3" data-bs-theme="dark" hidden>
+            <label for="new-doc-template" class="form-label">Start with</label>
+            <select class="form-select" id="new-doc-template">
+              <option value="starter">Minimal Pawn starter</option>
+              <option value="demo">Demo example</option>
+            </select>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn btn-primary" id="new-doc-confirm">Create</button>
+          <button type="submit" class="btn btn-primary" id="new-doc-confirm">Create</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 
@@ -324,7 +338,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=10"></script>
+  <script src="/js/ppg-editor.bundle.js?v=11"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

@@ -319,6 +319,7 @@ test('shared code opens as a runnable preview and saves as a separate document',
     await expect.poll(readDocuments).toEqual([
       ['demo', 'main() { /* original draft */ }'], ['shared copy', simpleProgram]
     ]);
+    await expect(page).toHaveURL(baseURL + '/');
   } finally {
     await context.close();
   }
@@ -514,7 +515,9 @@ test('line wrap is remembered and applied when switching documents', async ({pag
   await page.getByRole('button', {name: 'Toggle sidebar'}).click();
   await page.getByRole('link', {name: 'New document'}).click();
   await page.locator('#new-doc-name').fill('wrap test');
+  await page.getByLabel('Start with').selectOption('demo');
   await page.locator('#new-doc-confirm').click();
+  await expect(page.locator('#new-doc-modal')).toBeHidden();
   await expect.poll(wraps).toBe(true);
   await page.reload();
   await settings.click();
@@ -829,4 +832,66 @@ test('unread markers leave result tab widths unchanged in the narrow right dock'
   await strip.locator('[role="tab"]').evaluateAll(tabs => tabs.forEach(tab => tab.classList.add('result-unread')));
   expect(await dimensions()).toEqual(before);
   await expect(page.getByRole('tab', {name: 'Macros'})).toBeInViewport({ratio: 1});
+});
+
+test('new document submission waits for the dialog and starts with a minimal runnable file', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.goto('/');
+  const demo = await page.evaluate(() => window.PPG.getCurrentCode());
+  const transition = await page.addStyleTag({
+    content: '#new-doc-modal.fade .modal-dialog { transition-duration: 1s !important; }'
+  });
+  const newDocument = page.getByRole('link', {name: 'New document'});
+  const dialog = page.getByRole('dialog', {name: 'New document'});
+  const name = page.getByRole('textbox', {name: 'Document name'});
+  await newDocument.click();
+  await expect(dialog).toBeVisible();
+  await name.fill('minimal');
+  await name.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#active-document-name')).toHaveText('minimal');
+  await expect(page.getByRole('textbox', {name: 'Pawn source code'})).toBeFocused();
+  expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe('main() {\n}\n');
+  await page.locator('#run').click();
+  await expect(page.locator('#compile-status')).toHaveText('Done');
+
+  await transition.evaluate(style => style.remove());
+  await newDocument.click();
+  await expect(name).toBeFocused();
+  await page.getByLabel('Start with').selectOption('demo');
+  await name.fill('example copy');
+  await name.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#active-document-name')).toHaveText('example copy');
+  expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe(demo);
+});
+
+test('closing a shared preview returns to the saved document and the workspace URL', async ({browser, baseURL}) => {
+  const context = await browser.newContext({serviceWorkers: 'block'});
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/share/close-preview-test', route => route.fulfill({json: {code: simpleProgram}}));
+    await page.goto(baseURL + '/s/close-preview-test');
+    await expect(page.locator('#active-document-name')).toHaveText('Shared snippet');
+    await page.evaluate(() => window.PPG.setCurrentCode('main() { /* temporary edit */ }'));
+    const actions = page.getByRole('button', {name: 'Actions for Shared snippet'});
+    const dialog = page.getByRole('dialog', {name: 'Close preview'});
+    await actions.click();
+    await page.getByRole('button', {name: 'Close preview'}).click();
+    await expect(dialog).toContainText('Any unsaved edits to this preview will be lost.');
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/s\/close-preview-test$/);
+    expect(await page.evaluate(() => window.PPG.getCurrentCode())).toContain('temporary edit');
+    await actions.click();
+    await page.getByRole('button', {name: 'Close preview'}).click();
+    await dialog.getByRole('button', {name: 'Close preview'}).click();
+    await expect(page).toHaveURL(baseURL + '/');
+    await expect(page.locator('#active-document-name')).toHaveText('demo');
+    await page.reload();
+    await expect(page.locator('#active-document-name')).toHaveText('demo');
+    await expect(page.getByRole('link', {name: 'Shared snippet'})).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });

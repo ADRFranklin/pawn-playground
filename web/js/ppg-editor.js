@@ -198,6 +198,8 @@ window.PPG = (function (self) {
   var $newDocModal = $('#new-doc-modal');
   var $newDocInput = $('#new-doc-name');
   var $newDocConfirm = $('#new-doc-confirm');
+  var $newDocTemplate = $('#new-doc-template');
+  var pendingName = null;
   var bsNewDocModal = new bootstrap.Modal($newDocModal[0]);
 
   var $deleteDocModal = $('#delete-doc-modal');
@@ -209,8 +211,13 @@ window.PPG = (function (self) {
 
   function promptDeleteDocument(docIdx) {
     if (docIdx === 0) return;
-    _pendingDeleteDoc = docs[docIdx].uid;
-    $deleteDocName.text(docs[docIdx].name);
+    var doc = docs[docIdx];
+    _pendingDeleteDoc = doc.uid;
+    $('#delete-doc-modal-label').text(doc.preview ? 'Close preview' : 'Delete document');
+    $('#delete-doc-verb').text(doc.preview ? 'Close' : 'Delete');
+    $('#close-preview-detail').prop('hidden', !doc.preview);
+    $deleteDocName.text(doc.name);
+    $deleteDocConfirm.text(doc.preview ? 'Close preview' : 'Delete').prop('disabled', true);
     bsDeleteDocModal.show();
   }
 
@@ -222,7 +229,9 @@ window.PPG = (function (self) {
     _pendingDeleteDoc = null;
   });
 
-  $deleteDocModal.on('hidden.bs.modal', function() { _pendingDeleteDoc = null; });
+  $deleteDocModal.on('shown.bs.modal', function() {
+    $deleteDocConfirm.prop('disabled', false);
+  }).on('hidden.bs.modal', function() { _pendingDeleteDoc = null; });
 
   function isNameTaken(name, exceptUid) {
     for (var i = 0; i < docs.length; i++) {
@@ -231,60 +240,80 @@ window.PPG = (function (self) {
     return false;
   }
 
-  function promptNewDocument(callback, rename) {
-    $('#new-doc-modal-label').text(rename ? 'Rename document' : 'New document');
-    $newDocConfirm.text(rename ? 'Rename' : 'Create');
-    $newDocInput.val(rename?.name || '').removeClass('is-invalid');
+  function promptNewDocument(callback, options = {}) {
+    if (pendingName) return;
+    pendingName = {
+      callback,
+      options,
+      trigger: document.activeElement,
+      ready: false,
+      queued: false,
+      result: null
+    };
+    var labels = {
+      create: ['New document', 'Create'],
+      rename: ['Rename document', 'Rename'],
+      save: ['Save as document', 'Save']
+    }[options.mode || 'create'];
+    $('#new-doc-modal-label').text(labels[0]);
+    $newDocConfirm.text(labels[1]);
+    $newDocInput.val(options.document?.name || '').removeClass('is-invalid');
+    $newDocTemplate.val('starter').closest('.document-template').prop('hidden', options.mode !== 'create');
     bsNewDocModal.show();
-
-    $newDocModal.one('shown.bs.modal', function() {
-      $newDocInput.trigger('focus');
-      if (rename) $newDocInput[0].select();
-    });
-
-    function tryCreate() {
-      var name = $newDocInput.val().trim();
-      if (!name) {
-        $newDocInput.addClass('is-invalid').next('.invalid-feedback').text('Please enter a name.');
-        $newDocInput.trigger('focus');
-        return;
-      }
-      if (isNameTaken(name, rename?.uid)) {
-        $newDocInput.addClass('is-invalid').next('.invalid-feedback').text('A document with that name already exists.');
-        $newDocInput.trigger('focus');
-        return;
-      }
-      if (document.activeElement) document.activeElement.blur(); // move focus out before Bootstrap sets aria-hidden
-      bsNewDocModal.hide();
-      $newDocModal.off('hidden.bs.modal', onCancel);
-      $newDocConfirm.off('click', tryCreate);
-      $newDocInput.off('keydown', onEnter);
-      callback(name);
-    }
-
-    function onCancel() {
-      $newDocConfirm.off('click', tryCreate);
-      $newDocInput.off('keydown', onEnter);
-      callback(null);
-    }
-
-    function onEnter(e) {
-      if (e.key === 'Enter') tryCreate();
-    }
-
-    $newDocConfirm.on('click', tryCreate);
-    $newDocModal.one('hidden.bs.modal', onCancel);
-    $newDocInput.on('keydown', onEnter);
-    $newDocInput.on('input', function() { $newDocInput.removeClass('is-invalid'); });
   }
+
+  function submitDocumentName() {
+    if (!pendingName || pendingName.result) return;
+    if (!pendingName.ready) {
+      pendingName.queued = true;
+      return;
+    }
+    var name = $newDocInput.val().trim();
+    var error = !name ? 'Please enter a name.'
+      : isNameTaken(name, pendingName.options.document?.uid) ? 'A document with that name already exists.' : '';
+    if (error) {
+      $newDocInput.addClass('is-invalid').next('.invalid-feedback').text(error);
+      $newDocInput.trigger('focus');
+      return;
+    }
+    pendingName.result = {name, template: $newDocTemplate.val()};
+    if ($newDocModal[0].contains(document.activeElement)) document.activeElement.blur();
+    bsNewDocModal.hide();
+  }
+
+  $('#new-doc-form').on('submit', function(event) {
+    event.preventDefault();
+    submitDocumentName();
+  });
+
+  $newDocModal.on('shown.bs.modal', function() {
+    if (!pendingName) return;
+    pendingName.ready = true;
+    $newDocInput.trigger('focus');
+    if (pendingName.options.mode === 'rename') $newDocInput[0].select();
+    if (pendingName.queued) submitDocumentName();
+  }).on('hidden.bs.modal', function() {
+    if (!pendingName) return;
+    var request = pendingName;
+    pendingName = null;
+    if (request.result) {
+      request.callback(request.result.name, request.result.template);
+      if (request.options.mode !== 'rename' && !window.matchMedia('(pointer: coarse)').matches) view.focus();
+    } else if (request.trigger?.getClientRects().length &&
+               getComputedStyle(request.trigger).visibility === 'visible') {
+      request.trigger.focus();
+    }
+  });
+
+  $newDocInput.on('input', function() { $newDocInput.removeClass('is-invalid'); });
 
   // -------------------------------------------------------------------------
 
   function setActiveDocument(doc) {
     if (doc === 0) {
-      promptNewDocument(function(name) {
-        if (name) createDocument(name, demoCode);
-      });
+      promptNewDocument(function(name, template) {
+        createDocument(name, template === 'demo' ? demoCode : 'main() {\n}\n');
+      }, {mode: 'create'});
       return; // async — callback handles the rest
     }
 
@@ -328,7 +357,8 @@ window.PPG = (function (self) {
       var $actions = $('<div class="document-actions"/>').attr('id', actionsId)
         .prop('hidden', openDocumentActions !== doc.uid).appendTo($row);
       $('<button class="source-control" type="button" data-doc-action="rename">Rename</button>').appendTo($actions);
-      $('<button class="source-control" type="button" data-doc-action="delete">Delete</button>').appendTo($actions);
+      $('<button class="source-control" type="button" data-doc-action="delete"/>')
+        .text(doc.preview ? 'Close preview' : 'Delete').appendTo($actions);
       $documentList.append($row);
       if (String(doc.uid) === focusedId) {
         focusTarget = Array.from($row[0].querySelectorAll('[data-doc-action]'))
@@ -542,14 +572,20 @@ window.PPG = (function (self) {
   }
 
   function deleteDocument(doc) {
+    var removed = docs[doc];
+    var wasActive = activeDoc === doc;
     docs.splice(doc, 1);
     ensureLocalDocument();
-    if (activeDoc >= docs.length) {
+    var previousLocal = removed.preview && wasActive ? findActiveDoc() : null;
+    if (previousLocal) {
+      activeDoc = previousLocal;
+    } else if (activeDoc >= docs.length) {
       activeDoc = docs.length - 1;
     } else if (activeDoc >= doc) {
       activeDoc = Math.max(1, activeDoc - 1);
     }
     setActiveDocument(activeDoc);
+    if (removed.preview) leaveSharedLink();
     saveDocuments();
   }
 
@@ -603,7 +639,7 @@ window.PPG = (function (self) {
           syncDocumentList();
           $app.trigger('documentChanged');
           saveDocuments();
-        }, docs[index]);
+        }, {mode: 'rename', document: docs[index]});
         break;
       case 'delete':
         showDocumentActions(null);
@@ -672,9 +708,13 @@ window.PPG = (function (self) {
       syncDocumentList();
       $app.trigger('documentChanged');
       saveDocuments();
-      if (location.pathname.startsWith('/s/')) history.replaceState(null, '', '/');
-    });
+      leaveSharedLink();
+    }, {mode: 'save'});
   });
+  function leaveSharedLink() {
+    if (location.pathname.startsWith('/s/')) window.history.replaceState(null, '', '/');
+  }
+
   self.getCurrentDocumentId = function() { return docs[activeDoc].uid; };
   self.getCurrentDocumentName = function() { return docs[activeDoc].name; };
   self.getDocumentIds = function() { return docs.slice(1).map(doc => doc.uid); };

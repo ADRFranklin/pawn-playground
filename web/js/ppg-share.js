@@ -27,8 +27,11 @@
   var $toast = null;
   var sharePending = false;
   function updateShareAvailability() {
-    $shareBtn.prop('disabled', sharePending || !navigator.onLine)
-      .attr('title', navigator.onLine ? 'Share code via link' : 'Sharing needs an internet connection');
+    var offline = !navigator.onLine;
+    $('#network-status').prop('hidden', !offline);
+    $shareBtn.prop('disabled', sharePending || offline)
+      .attr('title', offline ? 'Sharing needs an internet connection' : 'Share code via link')
+      .attr('aria-describedby', offline ? 'network-status' : null);
   }
   window.addEventListener('online', updateShareAvailability);
   window.addEventListener('offline', updateShareAvailability);
