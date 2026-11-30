@@ -101,7 +101,7 @@ test('workspace navigation, mobile documents, and output resizing stay usable', 
   await page.goto('/');
   const services = page.getByRole('navigation', {name: 'open.mp services'});
   await services.getByRole('button').click();
-  await expect(services.getByRole('link', {name: 'Pawndex'})).toHaveAttribute('href', 'https://packages.open.mp/');
+  await expect(services.getByRole('link', {name: 'Packages'})).toHaveAttribute('href', 'https://packages.open.mp/');
   await page.keyboard.press('Escape');
 
   const output = page.locator('.output');
