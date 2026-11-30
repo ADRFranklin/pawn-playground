@@ -34,6 +34,7 @@ window.PPG = (function (self) {
   var outputBody = output.querySelector('.output-body');
   var outputToggle = output.querySelector('.output-toggle');
   var dockToggle = output.querySelector('.output-dock');
+  var dockIcon = dockToggle.querySelector('.bi');
   var wide = window.matchMedia('(min-width: 1100px)');
   var dockRight = localStorage.outputDock === 'right';
   var expandedOutputWidth = Number(localStorage.outputWidth);
@@ -250,6 +251,8 @@ window.PPG = (function (self) {
     var label = side ? 'Dock output below' : 'Dock output right';
     dockToggle.setAttribute('aria-label', label);
     dockToggle.title = label;
+    dockIcon.classList.toggle('bi-arrow-bar-down', side);
+    dockIcon.classList.toggle('bi-arrow-bar-right', !side);
     separator.setAttribute('aria-valuemin', limits.min);
     separator.setAttribute('aria-valuemax', limits.max);
     separator.setAttribute('aria-valuenow', Math.round(outputSize()));

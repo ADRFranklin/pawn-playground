@@ -407,7 +407,10 @@ test('the document header opens the mobile drawer and output can dock right on w
   await expect(documentName).toBeFocused();
 
   await page.setViewportSize({width: 1440, height: 900});
-  await page.getByRole('button', {name: 'Dock output right'}).click();
+  const dock = page.getByRole('button', {name: 'Dock output right'});
+  await expect(dock.locator('.bi-arrow-bar-right')).toBeVisible();
+  await dock.click();
+  await expect(page.getByRole('button', {name: 'Dock output below'}).locator('.bi-arrow-bar-down')).toBeVisible();
   const separator = page.getByRole('separator', {name: 'Resize output'});
   await expect(separator).toHaveAttribute('aria-orientation', 'vertical');
   const pane = page.locator('.output');
