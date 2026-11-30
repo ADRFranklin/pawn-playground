@@ -14,6 +14,8 @@ window.PPG = (function (self) {
   var documents = new Map();
   var documentId = self.getCurrentDocumentId();
   var activeTab = 'output';
+  var tabRevision = 0;
+  var diagnosticReturn = null;
   var compilingDocument = null;
   var runningDocument = null;
   var panels = new Map($tabs.toArray().map(function(tab) {
@@ -35,18 +37,23 @@ window.PPG = (function (self) {
 
   function activateTab(name, expand) {
     activeTab = name;
+    var result = resultsFor(documentId)[name];
+    if (expand || !$output.hasClass('output-collapsed')) {
+      if (result) result.unread = false;
+    }
     $tabs.each(function() {
       var selected = this.dataset.tab === name;
       $(this).toggleClass('active', selected).attr({'aria-selected': selected, tabindex: selected ? 0 : -1});
       panels.get(this.dataset.tab).element.hidden = !selected;
     });
     $app.trigger('outputTabChanged');
-    var result = resultsFor(documentId)[name];
+    updateResultIndicators();
     if (expand) self.setOutputExpanded(true);
     if (result) panels.get(name).scroller.scrollTo(result.left || 0, result.top || 0);
   }
 
   $tabs.on('click', function() {
+    tabRevision++;
     saveScroll();
     activateTab(this.dataset.tab, true);
     restoreBuildStatus();
@@ -90,6 +97,7 @@ window.PPG = (function (self) {
     resultsFor(documentId).tab = activeTab;
     if (!remainingIds.has(documentId)) documents.delete(documentId);
     documentId = nextId;
+    setDiagnosticReturn(null);
     var results = resultsFor(documentId);
     panels.forEach(function(_, name) { renderPanel(name, results[name]); });
     activateTab(results.tab || 'output', false);
@@ -203,7 +211,8 @@ window.PPG = (function (self) {
     compilingDocument = id;
     var source = self.getCurrentCode();
     var results = resultsFor(id);
-    var action = {status: 'Compiling…', tone: '', collapseRevision: self.getOutputCollapseRevision()};
+    var action = {status: 'Compiling…', tone: '', tabRevision: tabRevision,
+      collapseRevision: self.getOutputCollapseRevision()};
     results.latestAction = action;
     updateNotes();
     var compilerMenu = document.getElementById('compiler-menu');
@@ -251,14 +260,19 @@ window.PPG = (function (self) {
         }
         updated.push(mode);
       }
-      results.tab = target;
+      var followResult = action.tabRevision === tabRevision;
+      if (followResult) results.tab = target;
+      if (!shouldRun && results[target]) results[target].unread = true;
       if (id === documentId) {
         if (!updated.includes(activeTab)) saveScroll();
         updated.forEach(function(name) { renderPanel(name, results[name]); });
         updateNotes();
         if (source === self.getCurrentCode()) applyEditorDiagnostics(diagnostics);
-        activateTab(target, false);
-        if (!shouldRun) self.showOutputResult(action.collapseRevision);
+        if (followResult) {
+          activateTab(target, false);
+          if (!shouldRun) self.showOutputResult(action.collapseRevision);
+        }
+        updateResultIndicators();
       }
       if (shouldRun) runProgram(id, results, action, source, compiled.amxBytes);
     } catch (error) {
@@ -268,13 +282,18 @@ window.PPG = (function (self) {
       };
       action.status = results.build.status;
       action.tone = results.build.tone;
-      results.tab = 'build';
+      var followFailure = action.tabRevision === tabRevision;
+      if (followFailure) results.tab = 'build';
+      results.build.unread = true;
       if (id === documentId) {
         if (activeTab !== 'build') saveScroll();
         renderPanel('build', results.build);
         updateNotes();
-        activateTab('build', false);
-        self.showOutputResult(action.collapseRevision);
+        if (followFailure) {
+          activateTab('build', false);
+          self.showOutputResult(action.collapseRevision);
+        }
+        updateResultIndicators();
       }
     } finally {
       compilingDocument = null;
@@ -300,6 +319,7 @@ window.PPG = (function (self) {
     results.output = {
       source: source,
       action: action,
+      unread: true,
       text: message.trim() ? message : '(no output)',
       status: failed ? 'Runtime error ' + ran.exitCode : 'Done',
       tone: failed ? 'err' : 'ok'
@@ -311,8 +331,9 @@ window.PPG = (function (self) {
       updateNotes();
       if (activeTab === 'output') {
         activateTab('output', false);
-        self.showOutputResult(action.collapseRevision);
+        if (action.tabRevision === tabRevision) self.showOutputResult(action.collapseRevision);
       }
+      updateResultIndicators();
       restoreBuildStatus();
     }
   }
@@ -323,6 +344,44 @@ window.PPG = (function (self) {
       $(this).attr('aria-disabled', unavailable ? 'true' : null);
     });
   }
+
+  function updateResultIndicators() {
+    var results = resultsFor(documentId);
+    $tabs.each(function() {
+      var unread = !!results[this.dataset.tab]?.unread;
+      $(this).toggleClass('result-unread', unread)
+        .attr('aria-description', unread ? 'New result' : null);
+    });
+  }
+
+  function setDiagnosticReturn(button) {
+    diagnosticReturn = button;
+    $('#return-diagnostic').prop('hidden', !button);
+  }
+
+  $('#return-diagnostic').on('click', function() {
+    if (!diagnosticReturn) return;
+    var button = diagnosticReturn;
+    setDiagnosticReturn(null);
+    activateTab('build', true);
+    button.focus();
+  });
+
+  $('#panel-build .copy-build-log').on('click', async function() {
+    var panel = panels.get('build');
+    var status = panel.element.querySelector('.copy-build-status');
+    try {
+      await navigator.clipboard.writeText(panel.content.textContent);
+      status.textContent = 'Copied';
+    } catch {
+      var range = document.createRange();
+      range.selectNodeContents(panel.content);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Log selected for copying';
+    }
+  });
 
   function parseCompilerErrors(text) {
     return Array.from(text.matchAll(/^([^\n]+?)\((\d+)\)\s*:\s*(error|warning|fatal error)\s+\d+:\s*(.+)$/gm), function(match) {
@@ -378,7 +437,7 @@ window.PPG = (function (self) {
   function renderPanel(name, result) {
     var panel = panels.get(name);
     panel.content.replaceChildren();
-    panel.gutter.textContent = '';
+    if (panel.gutter) panel.gutter.textContent = '';
     panel.empty.hidden = !!result && !!result.text.trim();
     panel.empty.textContent = result ? 'No results to display.' : 'No results yet.';
     if (name === 'build') renderDiagnostics(result);
@@ -394,12 +453,16 @@ window.PPG = (function (self) {
     if (panel.empty.hidden === false) return;
     var lines = result?.replacements?.length ? result.source.split('\n').length
       : panel.content.textContent.replace(/\n$/, '').split('\n').length;
-    if (result) panel.gutter.textContent = Array.from({length: lines}, function(_, i) { return i + 1; }).join('\n');
+    if (result && panel.gutter) panel.gutter.textContent = Array.from({length: lines}, function(_, i) { return i + 1; }).join('\n');
   }
 
   function renderDiagnostics(result) {
+    setDiagnosticReturn(null);
     var $list = $output.find('.build-diagnostics').empty();
+    var $log = $output.find('.build-log');
     $list.prop('hidden', !result?.diagnostics.length);
+    $log.prop({hidden: !result?.text.trim(), open: !result?.diagnostics.length});
+    $log.find('.copy-build-status').empty();
     if (!result) return;
     var lineCount = result.source.split('\n').length;
     result.diagnostics.forEach(function(item) {
@@ -407,7 +470,13 @@ window.PPG = (function (self) {
       var $entry = $('<li/>').appendTo($list);
       if (isSourceDiagnostic(item, lineCount)) {
         $('<button type="button"/>').text(label).on('click', function() {
-          if (result.source === self.getCurrentCode()) self.goToSourceLine(item.line);
+          if (result.source !== self.getCurrentCode()) return;
+          if ($output.hasClass('output-overlay')) {
+            saveScroll();
+            self.setOutputExpanded(false);
+            setDiagnosticReturn(this);
+          }
+          self.goToSourceLine(item.line);
         }).appendTo($entry);
       } else {
         $entry.text(label);

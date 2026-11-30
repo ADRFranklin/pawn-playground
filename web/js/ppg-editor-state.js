@@ -53,3 +53,35 @@ export function serializeDocument(doc) {
     scrollLeft: doc.scrollLeft || 0, scrollTop: doc.scrollTop || 0
   };
 }
+
+function sameSource(left, right) {
+  if (!left || !right) return left === right;
+  return left.name === right.name && (left.state?.doc ?? left.value) === (right.state?.doc ?? right.value);
+}
+
+export function mergeSavedDocuments(baseline, local, remote, conflictCopy) {
+  const before = new Map(baseline.map(doc => [doc.uid, doc]));
+  const ours = new Map(local.map(doc => [doc.uid, doc]));
+  const theirs = new Map(remote.map(doc => [doc.uid, doc]));
+  const ids = new Set([...theirs.keys(), ...ours.keys(), ...before.keys()]);
+  const documents = [];
+  const conflicts = new Map();
+
+  for (const id of ids) {
+    const base = before.get(id);
+    const draft = ours.get(id);
+    const saved = theirs.get(id);
+    if (sameSource(saved, base) || sameSource(draft, saved)) {
+      if (draft) documents.push(draft);
+    } else if (sameSource(draft, base) || !draft) {
+      if (saved) documents.push(saved);
+    } else {
+      if (saved) documents.push(saved);
+      const copy = conflictCopy(draft);
+      documents.push(copy);
+      conflicts.set(id, copy.uid);
+    }
+  }
+
+  return {documents, conflicts};
+}

@@ -409,13 +409,66 @@ a {
 
 /* ---- Editor pane -------------------------------------------------------- */
 
+.source-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  overflow: hidden;
+  background: var(--recessed);
+}
+
+.source-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 2px 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.source-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#active-document-toggle {
+  display: none;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.source-control {
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 3px 6px;
+  white-space: nowrap;
+}
+
+.source-control:hover {
+  background: var(--selection);
+}
+
 .app .main .editor {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   background: var(--recessed);
-  border: 1px solid var(--border);
-  border-radius: var(--panel-radius);
 }
 
 /* ---- Output pane -------------------------------------------------------- */
@@ -424,7 +477,7 @@ a {
   flex: 0 0 auto;
   height: 24vh;
   --output-min: 110px;
-  --editor-reserve: 110px;
+  --editor-reserve: 142px;
   min-height: var(--output-min);
   max-height: calc(100% - var(--editor-reserve));
   background: var(--recessed);
@@ -445,6 +498,34 @@ a {
   z-index: 2;
   min-height: min(var(--output-min), 100%);
   max-height: 100%;
+}
+
+.app .main.output-docked-right {
+  flex-direction: row;
+}
+
+.output-docked-right .source-header {
+  min-height: 42px;
+}
+
+.app .main.output-docked-right .output {
+  height: 100% !important;
+  min-height: 0;
+  max-height: none;
+}
+
+.app .main.output-docked-right .output .separator {
+  inset: 0 auto 0 -9px;
+  width: 16px;
+  height: auto;
+  cursor: ew-resize;
+}
+
+.app .main.output-docked-right .output .separator::after {
+  top: calc(50% - 12px);
+  left: 7px;
+  width: 2px;
+  height: 24px;
 }
 
 .app .main .output .separator {
@@ -774,10 +855,31 @@ a {
   list-style: none;
   margin: 0;
   padding: 4px 8px;
-  overflow: auto;
-  max-height: 45%;
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--border);
+}
+
+.app .main .output .build-scroller {
+  padding: 6px 8px;
+}
+
+.build-scroller .result-empty {
+  margin: 2px 4px;
+}
+
+.build-log {
+  margin: 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.build-log summary {
+  padding-block: 4px;
+  cursor: pointer;
+}
+
+.app .main .output .build-log pre {
+  padding: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .build-diagnostics li,
@@ -862,6 +964,39 @@ a {
   white-space: nowrap;
 }
 
+.output-controls {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.output-dock {
+  display: none;
+}
+
+.output-docked-right .output-tabs .bi {
+  display: none;
+}
+
+#document-sync-status {
+  max-width: min(90vw, 32rem);
+  white-space: normal;
+}
+
+.result-unread::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--accent);
+}
+
+@media (min-width: 1100px) {
+  .output-dock {
+    display: inline-flex;
+  }
+}
+
 .output-toggle {
   flex: 0 0 auto;
   padding-inline: 8px;
@@ -904,7 +1039,8 @@ a {
 }
 
 /* ---- Share toast notification --------------------------------------------- */
-.share-toast {
+.share-toast,
+.document-sync-toast {
   position: fixed;
   bottom: 1.5rem;
   left: 50%;
@@ -922,7 +1058,8 @@ a {
   pointer-events: none;
 }
 
-.share-toast.visible {
+.share-toast.visible,
+.document-sync-toast.visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
@@ -1187,6 +1324,15 @@ a:focus-visible,
 }
 
 @media (max-width: 767px) {
+  #active-document-name {
+    display: none;
+  }
+
+  #active-document-toggle {
+    display: inline-block;
+    text-align: start;
+  }
+
   .app {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1326,6 +1472,11 @@ a:focus-visible,
 }
 
 @media (max-height: 280px) {
+  .source-header {
+    min-height: 24px;
+    padding-block: 0;
+  }
+
   .app {
     grid-template-rows: 40px auto minmax(0, 1fr) 24px;
     row-gap: 4px;
@@ -1336,7 +1487,7 @@ a:focus-visible,
   }
 
   .app .main .output {
-    --editor-reserve: 104px;
+    --editor-reserve: 128px;
   }
 }
 

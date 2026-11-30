@@ -6,6 +6,10 @@ window.PPG = (function (self) {
   var separator = output.querySelector('.separator');
   var outputBody = output.querySelector('.output-body');
   var outputToggle = output.querySelector('.output-toggle');
+  var dockToggle = output.querySelector('.output-dock');
+  var wide = window.matchMedia('(min-width: 1100px)');
+  var dockRight = localStorage.outputDock === 'right';
+  var expandedOutputWidth = Number(localStorage.outputWidth);
   var workspace = output.parentElement;
   var compilerMenu = document.getElementById('compiler-menu');
   var compilerMenuBreakpoint = window.matchMedia('(min-width: 741px)');
@@ -56,6 +60,8 @@ window.PPG = (function (self) {
   var sidebar = document.getElementById('documents-sidebar');
   var sidebarToggle = document.getElementById('sidebar-toggle');
   var sidebarClose = sidebar.querySelector('.sidebar-close');
+  var documentToggle = document.getElementById('active-document-toggle');
+  var sidebarTrigger = sidebarToggle;
   var drawerBackground = $app.children('.app-navbar, .toolbar, .main, .status-bar').toArray();
   var sidebarOpen = false;
 
@@ -64,6 +70,7 @@ window.PPG = (function (self) {
     sidebarOpen = open;
     $app.toggleClass('sidebar-open', open);
     sidebarToggle.setAttribute('aria-expanded', open);
+    documentToggle.setAttribute('aria-expanded', open);
     drawerBackground.forEach(function(element) { element.inert = open; });
     sidebarClose.hidden = !open;
     if (open) {
@@ -73,11 +80,14 @@ window.PPG = (function (self) {
     } else {
       sidebar.removeAttribute('role');
       sidebar.removeAttribute('aria-modal');
-      if (restoreFocus && !desktop.matches) sidebarToggle.focus();
+      if (restoreFocus && !desktop.matches) sidebarTrigger.focus();
     }
   }
 
-  sidebarToggle.addEventListener('click', function() { setSidebarOpen(true); });
+  $(sidebarToggle).add(documentToggle).on('click', function() {
+    sidebarTrigger = this;
+    setSidebarOpen(true);
+  });
   $(sidebarClose).add('#sidebar-overlay').on('click', function() { setSidebarOpen(false, true); });
   sidebar.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
@@ -103,7 +113,7 @@ window.PPG = (function (self) {
   $('#new-doc-modal, #delete-doc-modal').on('show.bs.modal', function() {
     setSidebarOpen(false);
   }).on('hidden.bs.modal', function() {
-    if (!desktop.matches && document.activeElement === document.body) sidebarToggle.focus();
+    if (!desktop.matches && document.activeElement === document.body) sidebarTrigger.focus();
   });
   desktop.addEventListener('change', function() { setSidebarOpen(false); });
 
@@ -116,7 +126,27 @@ window.PPG = (function (self) {
     });
   });
 
+  function isSideDocked() {
+    return wide.matches && dockRight;
+  }
+
+  dockToggle.addEventListener('click', function() {
+    dockRight = !dockRight;
+    localStorage.outputDock = dockRight ? 'right' : 'bottom';
+    self.setOutputExpanded(true);
+    updateOutputLayout();
+    self.updateEditorSize();
+  });
+
+  wide.addEventListener('change', function() {
+    updateOutputLayout();
+    self.updateEditorSize();
+  });
+
   function outputLimits() {
+    if (isSideDocked()) {
+      return {min: 380, max: Math.max(380, workspace.clientWidth - 370), overlay: false};
+    }
     var style = getComputedStyle(output);
     var preferredMinimum = parseFloat(style.getPropertyValue('--output-min'));
     var editorReserve = parseFloat(style.getPropertyValue('--editor-reserve'));
@@ -128,17 +158,40 @@ window.PPG = (function (self) {
 
   function updateOutputLayout() {
     var limits = outputLimits();
+    var side = isSideDocked();
+    workspace.classList.toggle('output-docked-right', side && outputExpanded);
     output.classList.toggle('output-overlay', limits.overlay);
+    if (side && outputExpanded) {
+      var width = expandedOutputWidth || Math.round(workspace.clientWidth * 0.42);
+      output.style.width = Math.max(limits.min, Math.min(width, limits.max)) + 'px';
+    } else {
+      output.style.removeProperty('width');
+    }
+    separator.setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
+    var label = side ? 'Dock output below' : 'Dock output right';
+    dockToggle.setAttribute('aria-label', label);
+    dockToggle.title = label;
     separator.setAttribute('aria-valuemin', limits.min);
     separator.setAttribute('aria-valuemax', limits.max);
-    separator.setAttribute('aria-valuenow', Math.round(output.getBoundingClientRect().height));
+    separator.setAttribute('aria-valuenow', Math.round(outputSize()));
   }
 
-  function resizeOutput(height) {
+  function outputSize() {
+    var bounds = output.getBoundingClientRect();
+    return isSideDocked() ? bounds.width : bounds.height;
+  }
+
+  function resizeOutput(size) {
     var limits = outputLimits();
-    expandedOutputHeight = Math.round(Math.max(limits.min, Math.min(height, limits.max)));
-    output.style.height = expandedOutputHeight + 'px';
-    localStorage.outputHeight = expandedOutputHeight;
+    size = Math.round(Math.max(limits.min, Math.min(size, limits.max)));
+    if (isSideDocked()) {
+      expandedOutputWidth = size;
+      localStorage.outputWidth = size;
+    } else {
+      expandedOutputHeight = size;
+      output.style.height = size + 'px';
+      localStorage.outputHeight = size;
+    }
     updateOutputLayout();
     self.updateEditorSize();
   }
@@ -148,28 +201,33 @@ window.PPG = (function (self) {
   outputObserver.observe(output);
 
   separator.addEventListener('keydown', function(event) {
-    var height = output.getBoundingClientRect().height;
+    var side = isSideDocked();
+    var increase = side ? 'ArrowLeft' : 'ArrowUp';
+    var decrease = side ? 'ArrowRight' : 'ArrowDown';
+    var size = outputSize();
     switch (event.key) {
-      case 'ArrowUp': height += 24; break;
-      case 'ArrowDown': height -= 24; break;
-      case 'Home': height = outputLimits().min; break;
-      case 'End': height = outputLimits().max; break;
+      case increase: size += 24; break;
+      case decrease: size -= 24; break;
+      case 'Home': size = outputLimits().min; break;
+      case 'End': size = outputLimits().max; break;
       default: return;
     }
     event.preventDefault();
-    resizeOutput(height);
+    resizeOutput(size);
   });
 
   separator.addEventListener('pointerdown', function(event) {
     if (!event.isPrimary || event.button !== 0) return;
-    drag = {y: event.clientY, height: output.getBoundingClientRect().height};
+    drag = {start: isSideDocked() ? event.clientX : event.clientY, size: outputSize()};
     separator.setPointerCapture(event.pointerId);
     separator.classList.add('dragging');
     event.preventDefault();
   });
 
   separator.addEventListener('pointermove', function(event) {
-    if (event.isPrimary && drag) resizeOutput(drag.height + drag.y - event.clientY);
+    if (!event.isPrimary || !drag) return;
+    var position = isSideDocked() ? event.clientX : event.clientY;
+    resizeOutput(drag.size + drag.start - position);
   });
 
   separator.addEventListener('lostpointercapture', function() {

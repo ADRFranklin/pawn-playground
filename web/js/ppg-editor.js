@@ -12,13 +12,13 @@ import {emacs} from '@replit/codemirror-emacs';
 import {vscodeKeymap} from '@replit/codemirror-vscode-keymap';
 import {pawnLanguage, pawnHighlightStyle, pawnFolding, pawnCompletions, highlightCode} from './ppg-language.js';
 import {pawnEditorTheme} from './ppg-editor-theme.js';
-import {storageKeys, restoreEditorState, serializeDocument, readSavedDocuments, writeSavedDocuments} from './ppg-editor-state.js';
+import {storageKeys, restoreEditorState, serializeDocument, readSavedDocuments, writeSavedDocuments, mergeSavedDocuments} from './ppg-editor-state.js';
 
 'use strict';
 
 window.PPG = (function (self) {
   var $app = $('.app');
-  var $editor = $app.find('.main > .editor');
+  var $editor = $app.find('.source-pane > .editor');
   var $documentList = $app.find('.document-list');
 
   var lintErrors = [];
@@ -74,7 +74,7 @@ window.PPG = (function (self) {
             docs[activeDoc].errors = [];
             queueMicrotask(() => applyDiagnostics());
           }
-          setSaveTimeout();
+          if (!docs[activeDoc].preview) setSaveTimeout();
           $app.trigger('sourceChanged');
         }
       })
@@ -93,6 +93,8 @@ window.PPG = (function (self) {
   }
 
   var saveTimeout = null;
+  var saveRequested = false;
+  var syncNoticeTimer;
 
   function setSaveTimeout() {
     if (saveTimeout !== null) clearTimeout(saveTimeout);
@@ -125,6 +127,8 @@ window.PPG = (function (self) {
   var activeDoc = 0;
   var docs;
   var savedActive;
+  var savedBaseline;
+  var saveRev;
 
   loadDocuments();
   view = new EditorView({parent: $editor.get(0), state: docs[1].state});
@@ -136,21 +140,15 @@ window.PPG = (function (self) {
   setActiveDocument(findActiveDoc() || 1);
   if (localStorage[storageKeys.version] !== '6') saveDocuments();
 
-  // Multi-tab cross-window sync via the 'storage' event — zero CPU cost when
-  // the user is idle, fires immediately when another tab writes ppgSaveRevision.
-  var saveRev = +localStorage[storageKeys.revision] || 0;
-
   $(window).on('storage', function(e) {
-    if (e.originalEvent.key !== storageKeys.revision) return;
-    if (+localStorage[storageKeys.revision] === saveRev) return;
-    saveRev = +localStorage[storageKeys.revision];
-    var activeUid = docs[activeDoc].uid;
-    loadDocuments();
-    var foundDoc = null;
-    for (var i = 0; i < docs.length; i++) {
-      if (docs[i].uid === activeUid) { foundDoc = i; break; }
+    if (e.originalEvent.key !== storageKeys.revision || readRevision() === saveRev) return;
+    if (saveTimeout !== null || saveRequested) {
+      clearTimeout(saveTimeout);
+      saveTimeout = null;
+      saveDocuments();
+    } else {
+      mergeDocuments();
     }
-    setActiveDocument(foundDoc !== null ? foundDoc : (findActiveDoc() || 1));
   });
 
   // ---- Lint ----------------------------------------------------------------
@@ -180,11 +178,11 @@ window.PPG = (function (self) {
   var $deleteDocName  = $('#delete-doc-name');
   var $deleteDocConfirm = $('#delete-doc-confirm');
   var bsDeleteDocModal = new bootstrap.Modal($deleteDocModal[0]);
-  var _pendingDeleteDoc = -1;
+  var _pendingDeleteDoc = null;
 
   function promptDeleteDocument(docIdx) {
     if (docIdx === 0) return;
-    _pendingDeleteDoc = docIdx;
+    _pendingDeleteDoc = docs[docIdx].uid;
     $deleteDocName.text(docs[docIdx].name);
     bsDeleteDocModal.show();
   }
@@ -192,13 +190,12 @@ window.PPG = (function (self) {
   $deleteDocConfirm.on('click', function() {
     this.blur(); // move focus out before Bootstrap sets aria-hidden
     bsDeleteDocModal.hide();
-    if (_pendingDeleteDoc > 0) {
-      deleteDocument(_pendingDeleteDoc);
-      _pendingDeleteDoc = -1;
-    }
+    var index = docs.findIndex(doc => doc.uid === _pendingDeleteDoc);
+    if (index > 0) deleteDocument(index);
+    _pendingDeleteDoc = null;
   });
 
-  $deleteDocModal.on('hidden.bs.modal', function() { _pendingDeleteDoc = -1; });
+  $deleteDocModal.on('hidden.bs.modal', function() { _pendingDeleteDoc = null; });
 
   function isNameTaken(name) {
     for (var i = 0; i < docs.length; i++) {
@@ -256,19 +253,7 @@ window.PPG = (function (self) {
   function setActiveDocument(doc) {
     if (doc === 0) {
       promptNewDocument(function(name) {
-        if (!name) return;
-        var newIdx = docs.push({
-          name: name,
-          uid: +new Date(),
-          state: EditorState.create({doc: demoCode, extensions: extensions()})
-        }) - 1;
-        activeDoc = newIdx;
-        view.setState(docs[newIdx].state);
-        lintErrors = [];
-        applyDiagnostics();
-        syncDocumentList();
-        $app.trigger('documentChanged');
-        saveDocuments();
+        if (name) createDocument(name, demoCode);
       });
       return; // async — callback handles the rest
     }
@@ -285,6 +270,9 @@ window.PPG = (function (self) {
   }
 
   function syncDocumentList() {
+    var current = docs[activeDoc];
+    $('#active-document-name, #active-document-toggle').text(current.name).attr('title', current.name);
+    $('#save-preview').prop('hidden', !current.preview);
     $documentList.empty();
     docs.forEach(function(doc, idx) {
       var $item = $('<a class="list-group-item" href="#"/>')
@@ -306,50 +294,138 @@ window.PPG = (function (self) {
     });
   }
 
-  function saveDocuments() {
-    var plainDocs = [];
-    docs.forEach(function(doc, idx) {
-      if (idx === 0) return;
-      plainDocs.push(serializeDocument(doc));
+  function readRevision() {
+    return Number(localStorage[storageKeys.revision]) || 0;
+  }
+
+  function nextDocumentId(used) {
+    var id = Date.now();
+    while (used.has(id)) id++;
+    used.add(id);
+    return id;
+  }
+
+  function usedDocumentIds() {
+    return new Set([...docs.slice(1), ...readSavedDocuments(localStorage).documents].map(doc => doc.uid));
+  }
+
+  function createDocument(name, code, preview = false) {
+    var index = docs.push({
+      name,
+      uid: nextDocumentId(usedDocumentIds()),
+      preview,
+      state: EditorState.create({doc: code, extensions: extensions()})
+    }) - 1;
+    setActiveDocument(index);
+    if (!preview) saveDocuments();
+  }
+
+  function savedLocalDocuments() {
+    return docs.slice(1).filter(doc => !doc.preview).map(serializeDocument);
+  }
+
+  function restoreDocument(savedDoc) {
+    return {
+      name: savedDoc.name, uid: savedDoc.uid, errors: savedDoc.errors || [],
+      state: restoreEditorState(savedDoc, extensions()),
+      scrollTop: savedDoc.scrollTop || 0, scrollLeft: savedDoc.scrollLeft || 0
+    };
+  }
+
+  function mergeDocuments() {
+    var remote = readSavedDocuments(localStorage);
+    var local = savedLocalDocuments();
+    var used = new Set([...docs.slice(1), ...remote.documents].map(doc => doc.uid));
+    var names = new Set([...local, ...remote.documents].map(doc => doc.name));
+    var current = docs[activeDoc];
+    var merged = mergeSavedDocuments(savedBaseline, local, remote.documents, function(doc) {
+      var prefix = doc.name + ' (conflict copy';
+      var name = prefix + ')';
+      for (var copy = 2; names.has(name); copy++) name = prefix + ' ' + copy + ')';
+      names.add(name);
+      return {...doc, name, uid: nextDocumentId(used)};
     });
-    savedActive = docs[activeDoc].uid;
-    saveRev = writeSavedDocuments(localStorage, plainDocs, savedActive);
+    savedBaseline = remote.documents;
+    savedActive = remote.active;
+    saveRev = readRevision();
+
+    var localState = new Map(docs.slice(1).map(doc => [doc.uid, doc]));
+    var localObjects = new Set(local);
+    var preview = docs.filter(doc => doc.preview);
+    docs = [docs[0], ...merged.documents.map(doc =>
+      localObjects.has(doc) ? localState.get(doc.uid) : restoreDocument(doc)
+    ), ...preview];
+    ensureLocalDocument();
+    var activeId = merged.conflicts.get(current.uid) || current.uid;
+    var index = docs.findIndex(doc => doc.uid === activeId);
+    if (index > 0 && docs[index] === current) {
+      activeDoc = index;
+      syncDocumentList();
+      $app.trigger('documentChanged');
+    } else {
+      setActiveDocument(index > 0 ? index : findActiveDoc() || 1);
+    }
+    if (merged.conflicts.size) {
+      var notice = $('#document-sync-status').text('Edits from both tabs were kept. Look for the conflict copy in Documents.');
+      notice.addClass('visible');
+      clearTimeout(syncNoticeTimer);
+      syncNoticeTimer = setTimeout(function() { notice.removeClass('visible').empty(); }, 5000);
+    }
+  }
+
+  function saveDocuments() {
+    if (!navigator.locks) {
+      persistDocuments();
+      return;
+    }
+    if (saveRequested) return;
+    saveRequested = true;
+    navigator.locks.request('pawn-playground-documents', function() {
+      saveRequested = false;
+      persistDocuments();
+    }).catch(function() {
+      saveRequested = false;
+      $('#document-sync-status').text('Could not save documents. Try editing again.').addClass('visible');
+    });
+  }
+
+  function persistDocuments() {
+    if (readRevision() !== saveRev) mergeDocuments();
+    var current = docs[activeDoc];
+    var fallback = docs[findActiveDoc()] || docs.find(doc => doc.uid && !doc.preview);
+    var active = current.preview ? fallback.uid : current.uid;
+    var snapshot = savedLocalDocuments();
+    if (localStorage[storageKeys.version] === '6' &&
+        String(active) === String(localStorage[storageKeys.active]) &&
+        JSON.stringify(snapshot) === localStorage[storageKeys.documents]) return;
+    savedActive = active;
+    saveRev = writeSavedDocuments(localStorage, snapshot, active);
+    savedBaseline = snapshot;
   }
 
   function findActiveDoc() {
-    if (savedActive) {
-      var uid = +savedActive;
-      for (var i = 0; i < docs.length; i++) {
-        if (docs[i].uid === uid) return i;
-      }
-    }
-    return null;
+    var index = docs.findIndex(doc => doc.uid === Number(savedActive));
+    return index > 0 ? index : null;
+  }
+
+  function ensureLocalDocument() {
+    if (docs.some(doc => doc.uid && !doc.preview)) return;
+    docs.splice(1, 0, {name: 'demo', uid: nextDocumentId(usedDocumentIds()),
+      state: EditorState.create({doc: demoCode, extensions: extensions()})});
   }
 
   function loadDocuments() {
-    // CM5 documents import their text and selections; CM6 restores full state.
     const saved = readSavedDocuments(localStorage);
-    const plainDocs = saved.documents;
     savedActive = saved.active;
-    saveRev = +localStorage[storageKeys.revision] || 0;
-    docs = [{name: 'New document'}];
-    plainDocs.forEach(savedDoc => {
-      docs.push({
-        name: savedDoc.name, uid: savedDoc.uid, errors: savedDoc.errors || [],
-        state: restoreEditorState(savedDoc, extensions()),
-        scrollTop: savedDoc.scrollTop || 0, scrollLeft: savedDoc.scrollLeft || 0
-      });
-    });
-    if (docs.length === 1) {
-      docs.push({name: 'demo', uid: Date.now(), state: EditorState.create({doc: demoCode, extensions: extensions()})});
-    }
+    savedBaseline = saved.documents;
+    saveRev = readRevision();
+    docs = [{name: 'New document'}, ...saved.documents.map(restoreDocument)];
+    ensureLocalDocument();
   }
 
   function deleteDocument(doc) {
     docs.splice(doc, 1);
-    if (docs.length === 1) {
-      docs.push({name: 'demo', uid: Date.now(), state: EditorState.create({doc: demoCode, extensions: extensions()})});
-    }
+    ensureLocalDocument();
     if (activeDoc >= docs.length) {
       activeDoc = docs.length - 1;
     } else if (activeDoc >= doc) {
@@ -404,6 +480,21 @@ window.PPG = (function (self) {
 
   self.setEditorFocus = function() { view.focus(); };
   self.updateEditorSize = function() { view.requestMeasure(); };
+  self.openSharedPreview = function(code) {
+    createDocument('Shared snippet', code, true);
+  };
+  $('#save-preview').on('click', function() {
+    var preview = docs[activeDoc];
+    if (!preview.preview) return;
+    promptNewDocument(function(name) {
+      if (!name) return;
+      preview.name = name;
+      preview.preview = false;
+      syncDocumentList();
+      saveDocuments();
+      if (location.pathname.startsWith('/s/')) history.replaceState(null, '', '/');
+    });
+  });
   self.getCurrentDocumentId = function() { return docs[activeDoc].uid; };
   self.getDocumentIds = function() { return docs.slice(1).map(doc => doc.uid); };
   self.goToSourceLine = function(number) {
@@ -419,7 +510,7 @@ window.PPG = (function (self) {
 
   $(window).on({
     resize: function() { self.updateEditorSize(); },
-    pagehide: function() { saveDocuments(); }
+    pagehide: function() { persistDocuments(); }
   });
   if (!window.matchMedia('(pointer: coarse)').matches) view.focus();
 

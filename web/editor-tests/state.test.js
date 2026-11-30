@@ -24,7 +24,7 @@ test('CM6 document round trips preserve selection and undo history', () => {
   assert.equal(saved.scrollTop, 40);
 });
 
-import {readSavedDocuments, writeSavedDocuments} from '../js/ppg-editor-state.js';
+import {readSavedDocuments, writeSavedDocuments, mergeSavedDocuments} from '../js/ppg-editor-state.js';
 function storage(values) {
   return {...values, removeItem(key) {delete this[key];}};
 }
@@ -49,4 +49,22 @@ test('existing application saves import when there are no experiment documents',
   const saved = storage({ppgDocuments: JSON.stringify([{uid: 1, value: 'main() {}'}]), ppgActiveDoc: '1'});
   assert.equal(readSavedDocuments(saved).documents[0].value, 'main() {}');
   assert.equal(readSavedDocuments(saved).active, '1');
+});
+
+test('document merging combines independent edits and keeps both copies of conflicts', () => {
+  const original = [{uid: 1, name: 'first', value: 'base'}, {uid: 2, name: 'second', value: 'base'}];
+  const local = [{...original[0], value: 'edit in A'}, original[1]];
+  const remote = [original[0], {...original[1], value: 'edit in B'}];
+  const copy = doc => ({...doc, uid: 3, name: doc.name + ' (conflict copy)'});
+
+  const independent = mergeSavedDocuments(original, local, remote, copy);
+  assert.deepEqual(independent.documents.map(doc => doc.value), ['edit in A', 'edit in B']);
+  assert.equal(independent.conflicts.size, 0);
+
+  const conflict = mergeSavedDocuments(original, local, [{...original[0], value: 'edit in B'}, original[1]], copy);
+  assert.deepEqual(conflict.documents.map(doc => [doc.uid, doc.value]), [[1, 'edit in B'], [3, 'edit in A'], [2, 'base']]);
+  assert.equal(conflict.conflicts.get(1), 3);
+
+  const deleted = mergeSavedDocuments(original, local, [original[1]], copy);
+  assert.deepEqual(deleted.documents.map(doc => [doc.uid, doc.value]), [[2, 'base'], [3, 'edit in A']]);
 });

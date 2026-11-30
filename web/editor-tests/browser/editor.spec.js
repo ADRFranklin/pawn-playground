@@ -270,7 +270,7 @@ test('short viewports retain editing space and let users open results on demand'
   const toggle = page.locator('.output-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const editor = page.locator('.editor');
-  expect((await editor.boundingBox()).height).toBeGreaterThanOrEqual(70);
+  expect((await editor.boundingBox()).height).toBeGreaterThanOrEqual(45);
   await toggle.click();
   await expect(page.locator('.program-output')).toContainText('Hello, world!');
   const output = await page.locator('.output').boundingBox();
@@ -296,4 +296,130 @@ test('compiler menu resets when widening and Macros retains readable minimum hei
   await page.keyboard.press('Home');
   const listing = page.locator('#panel-macros .scroller');
   expect((await listing.boundingBox()).height).toBeGreaterThanOrEqual(84);
+});
+
+test('shared code opens as a runnable preview and saves as a separate document', async ({browser, baseURL}) => {
+  const context = await browser.newContext({serviceWorkers: 'block'});
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/share/shared-test', route => route.fulfill({json: {code: simpleProgram}}));
+    await page.goto(baseURL);
+    await page.evaluate(() => window.PPG.setCurrentCode('main() { /* original draft */ }'));
+    await page.waitForFunction(() => localStorage.ppgDocuments?.includes('original draft'));
+    await page.goto(baseURL + '/s/shared-test');
+    await expect(page.locator('#active-document-name')).toHaveText('Shared snippet');
+    await page.locator('#run').click();
+    await expect(page.locator('.program-output')).toContainText('CM6 works!');
+    const readDocuments = () => page.evaluate(() =>
+      JSON.parse(localStorage.ppgDocuments).map(doc => [doc.name, doc.state.doc]));
+    expect(await readDocuments()).toEqual([['demo', 'main() { /* original draft */ }']]);
+    await page.getByRole('button', {name: 'Save as document'}).click();
+    await page.locator('#new-doc-name').fill('shared copy');
+    await page.locator('#new-doc-confirm').click();
+    await expect.poll(readDocuments).toEqual([
+      ['demo', 'main() { /* original draft */ }'], ['shared copy', simpleProgram]
+    ]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('pending edits in two tabs are preserved as independent conflict copies', async ({page, context}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => !!localStorage.ppgDocuments);
+  const other = await context.newPage();
+  await other.goto('/');
+  const updates = [
+    [page, 'main() { /* first tab */ }'],
+    [other, 'main() { /* other tab */ }']
+  ];
+  // Hold the application save lock until both editors have unsaved text.
+  await page.evaluate(() => {
+    navigator.locks.request('pawn-playground-documents', () => new Promise(resolve => {
+      window.releaseDocumentSave = resolve;
+    }));
+  });
+  await page.waitForFunction(() => typeof window.releaseDocumentSave === 'function');
+  await Promise.all(updates.map(([tab, code]) => tab.evaluate(source => window.PPG.setCurrentCode(source), code)));
+  await page.evaluate(() => window.releaseDocumentSave());
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.ppgDocuments).map(doc => doc.state.doc).sort()
+  )).toEqual(updates.map(([, code]) => code).sort());
+  await expect(page.locator('.doc-item-name').filter({hasText: 'conflict copy'})).toHaveCount(1);
+});
+
+test('jumping from an overlay reveals the source and returns to the same diagnostic', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({width: 320, height: 230});
+  await page.goto('/');
+  await page.evaluate(() => window.PPG.setCurrentCode(['main() {', '  unknown_function();', '}'].join('\n')));
+  await page.locator('#compile').click();
+  await expect(page.locator('#compile-status')).toHaveText('1 error(s)');
+  await page.getByRole('tab', {name: /Build/}).click();
+  const diagnostic = page.getByRole('button', {name: /input.p:2.*unknown_function/});
+  await diagnostic.click();
+  await expect(page.getByRole('button', {name: 'Expand output'})).toBeVisible();
+  await expect(page.locator('.cm-activeLine')).toContainText('unknown_function');
+  await page.getByRole('button', {name: 'Back to diagnostic'}).click();
+  await expect(diagnostic).toBeFocused();
+  await expect(page.locator('.build-log')).not.toHaveAttribute('open');
+  await page.getByText('Raw log', {exact: true}).click();
+  await expect(page.locator('.compiler-output')).toContainText('unknown_function');
+  await page.getByRole('button', {name: 'Copy log'}).click();
+  await expect(page.locator('.copy-build-status')).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('unknown_function');
+});
+
+test('a late compiler result preserves the current tab and focus', async ({page}) => {
+  await page.addInitScript(() => {
+    const Worker = window.Worker;
+    window.Worker = function(url, options) {
+      if (url !== '/js/pawn-compiler-worker.js') return new Worker(url, options);
+      return {
+        postMessage({id}) {
+          window.finishCompile = () => this.onmessage({data: {id, exitCode: 0, stdout: '', stderr: '', lst: 'main() {}'}});
+        }
+      };
+    };
+  });
+  await page.goto('/');
+  await page.locator('#compile-lst').click();
+  await page.getByRole('tab', {name: 'Output'}).click();
+  const output = page.getByRole('tabpanel', {name: 'Output'});
+  await output.focus();
+  await page.evaluate(() => window.finishCompile());
+  const listing = page.getByRole('tab', {name: 'LST'});
+  await expect(listing).toHaveAttribute('aria-description', 'New result');
+  await expect(output).toBeFocused();
+  await listing.click();
+  await expect(listing).not.toHaveAttribute('aria-description');
+  await expect(page.locator('.compiler-output-lst')).toHaveText('main() {}');
+});
+
+test('the document header opens the mobile drawer and output can dock right on wide screens', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  const documentName = page.getByRole('button', {name: 'demo', exact: true});
+  await documentName.click();
+  await expect(page.getByRole('dialog', {name: 'Documents'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(documentName).toBeFocused();
+
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.getByRole('button', {name: 'Dock output right'}).click();
+  const separator = page.getByRole('separator', {name: 'Resize output'});
+  await expect(separator).toHaveAttribute('aria-orientation', 'vertical');
+  const pane = page.locator('.output');
+  const editor = await page.locator('.source-pane').boundingBox();
+  const output = await pane.boundingBox();
+  expect(output.x).toBeGreaterThan(editor.x + editor.width);
+  await separator.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(pane).toHaveCSS('width', `${output.width + 24}px`);
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(pane).toHaveCSS('width', `${output.width + 24}px`);
+  await page.getByRole('button', {name: 'Dock output below'}).click();
+  await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
 });

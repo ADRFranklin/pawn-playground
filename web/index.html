@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=12">
+  <link rel="stylesheet" href="/css/ppg.css?v=13">
 </head>
 
 <body>
@@ -100,7 +100,18 @@
     </aside>
 
     <main class="main" aria-label="Workspace">
-      <div class="editor"></div>
+      <div class="source-pane">
+        <div class="source-header">
+          <span id="active-document-name" class="source-name"></span>
+          <button id="active-document-toggle" class="source-name source-control" type="button"
+            aria-controls="documents-sidebar" aria-expanded="false"></button>
+          <div class="source-actions">
+            <button id="save-preview" class="source-control" type="button" hidden>Save as document</button>
+            <button id="return-diagnostic" class="source-control" type="button" hidden>Back to diagnostic</button>
+          </div>
+        </div>
+        <div class="editor"></div>
+      </div>
 
       <div class="output">
         <div class="separator" role="separator" aria-label="Resize output" aria-orientation="horizontal"
@@ -123,10 +134,15 @@
               aria-controls="panel-macros" aria-selected="false" tabindex="-1">
               <i class="bi bi-braces" aria-hidden="true"></i><span>Macros</span></button>
           </div>
-          <button class="output-tab output-toggle" type="button" aria-controls="compiler-results" aria-expanded="true"
-            aria-label="Collapse output" title="Collapse output">
-            <i class="bi bi-chevron-down" aria-hidden="true"></i>
-          </button>
+          <div class="output-controls">
+            <button class="output-tab output-dock" type="button" aria-label="Dock output right" title="Dock output right">
+              <i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i>
+            </button>
+            <button class="output-tab output-toggle" type="button" aria-controls="compiler-results" aria-expanded="true"
+              aria-label="Collapse output" title="Collapse output">
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
         <div class="output-body" id="compiler-results">
           <div class="result-panel" id="panel-output" role="tabpanel" aria-labelledby="tab-output" tabindex="0">
@@ -139,10 +155,14 @@
           </div>
           <div class="result-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build" tabindex="0" hidden>
             <div class="result-note" hidden></div>
-            <ul class="build-diagnostics" hidden></ul>
-            <div class="scroller">
-              <div class="output-gutter" aria-hidden="true"></div>
-              <pre class="compiler-output"></pre>
+            <div class="scroller build-scroller">
+              <ul class="build-diagnostics" hidden></ul>
+              <details class="build-log" hidden>
+                <summary>Raw log</summary>
+                <button class="source-control copy-build-log" type="button">Copy log</button>
+                <span class="copy-build-status" role="status"></span>
+                <pre class="compiler-output"></pre>
+              </details>
               <p class="result-empty">No results yet.</p>
             </div>
           </div>
@@ -179,6 +199,7 @@
       </div>
     </main>
     <div class="status-bar">
+      <span class="document-sync-toast" id="document-sync-status" role="status"></span>
       <span class="compile-status" id="compile-status" role="status"></span>
       <div class="dropdown dropup">
         <button class="shortcut-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
@@ -241,7 +262,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=4"></script>
+  <script src="/js/ppg-editor.bundle.js?v=5"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

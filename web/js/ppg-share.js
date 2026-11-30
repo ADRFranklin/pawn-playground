@@ -12,8 +12,8 @@
         return res.json();
       })
       .then(function (data) {
-        if (data.code && window.PPG && PPG.setCurrentCode) {
-          PPG.setCurrentCode(data.code);
+        if (typeof data.code === 'string') {
+          PPG.openSharedPreview(data.code);
         }
       })
       .catch(function (err) {
@@ -76,8 +76,6 @@
         } else {
           prompt('Copy this link:', url);
         }
-        // Update the browser URL bar so the current page IS the share link.
-        history.replaceState(null, '', data.url);
       })
       .catch(function (err) {
         showToast(!navigator.onLine || err instanceof TypeError ? 'Sharing needs an internet connection.' : 'Share failed: ' + err.message, true);
