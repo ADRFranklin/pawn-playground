@@ -45,7 +45,7 @@ window.PPG = (function (self) {
     }
   };
   self.setOutputExpanded(false);
-  $app.on('outputTabChanged', updateOutputLayout);
+  $app.on('resultToolsChanged', updateOutputLayout);
   outputToggle.addEventListener('click', function() {
     self.setOutputExpanded(!outputExpanded);
   });
@@ -106,11 +106,12 @@ window.PPG = (function (self) {
   });
   $(sidebarClose).add('#sidebar-overlay').on('click', function() { setSidebarOpen(false, true); });
   sidebar.addEventListener('keydown', function(event) {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
       setSidebarOpen(false, true);
     } else if (event.key === 'Tab') {
-      var items = sidebar.querySelectorAll('button, a, [tabindex="0"]');
+      var items = Array.from(sidebar.querySelectorAll('button, a, [tabindex="0"]'))
+        .filter(item => !item.closest('[hidden]'));
       var last = items[items.length - 1];
       if (event.shiftKey && document.activeElement === sidebarClose) {
         event.preventDefault();
@@ -122,7 +123,7 @@ window.PPG = (function (self) {
     }
   });
   sidebar.addEventListener('click', function(event) {
-    if (sidebarOpen && event.target.closest('.document-list a') && !event.target.closest('.doc-delete-btn')) {
+    if (sidebarOpen && event.target.closest('.document-list a')) {
       setSidebarOpen(false);
     }
   }, true);
@@ -170,7 +171,8 @@ window.PPG = (function (self) {
       return {min: 380, max: Math.max(380, workspace.clientWidth - 370), overlay: false};
     }
     var style = getComputedStyle(output);
-    var preferredMinimum = parseFloat(style.getPropertyValue('--output-min'));
+    var preferredMinimum = parseFloat(style.getPropertyValue('--output-min')) +
+      (parseFloat(style.getPropertyValue('--result-tools-height')) || 0);
     var editorReserve = parseFloat(style.getPropertyValue('--editor-reserve'));
     var available = workspace.clientHeight;
     var overlay = available < preferredMinimum + editorReserve;

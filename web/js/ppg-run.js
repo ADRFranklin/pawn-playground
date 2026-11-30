@@ -36,6 +36,7 @@ window.PPG = (function (self) {
   }
 
   function activateTab(name, expand) {
+    var changedTab = activeTab !== name;
     activeTab = name;
     var result = resultsFor(documentId)[name];
     if (expand || !$output.hasClass('output-collapsed')) {
@@ -46,7 +47,7 @@ window.PPG = (function (self) {
       $(this).toggleClass('active', selected).attr({'aria-selected': selected, tabindex: selected ? 0 : -1});
       panels.get(this.dataset.tab).element.hidden = !selected;
     });
-    $app.trigger('outputTabChanged');
+    refreshResultTools(changedTab);
     updateResultIndicators();
     if (expand) self.setOutputExpanded(true);
     if (result) panels.get(name).scroller.scrollTo(result.left || 0, result.top || 0);
@@ -367,6 +368,234 @@ window.PPG = (function (self) {
     button.focus();
   });
 
+  var resultTools = outputElement('.result-tools');
+  var findButton = outputElement('#find-result');
+  var findBar = outputElement('#result-search');
+  var queryInput = outputElement('#result-query');
+  var matchCount = outputElement('#result-match-count');
+  var previousMatch = outputElement('#previous-match');
+  var nextMatch = outputElement('#next-match');
+  var copyResult = outputElement('.copy-result');
+  var copyStatus = outputElement('#copy-result-status');
+  var searchModel;
+  var matches = [];
+  var matchIndex = 0;
+  var fallbackRange;
+  var copyReset;
+
+  function outputElement(selector) {
+    return $output[0].querySelector(selector);
+  }
+
+  function clearMatch() {
+    window.CSS?.highlights?.delete('ppg-result-match');
+    var selection = window.getSelection();
+    if (fallbackRange && selection.rangeCount && selection.getRangeAt(0) === fallbackRange) {
+      selection.removeAllRanges();
+    }
+    fallbackRange = null;
+  }
+
+  function resetCopyFeedback() {
+    clearTimeout(copyReset);
+    copyStatus.textContent = '';
+    copyResult.querySelector('span').textContent = 'Copy';
+    copyResult.classList.remove('copied');
+  }
+
+  function refreshResultTools(reset) {
+    var panel = panels.get(activeTab);
+    var available = activeTab !== 'build' && panel.empty.hidden;
+    resultTools.hidden = !available;
+    if (!available && !findBar.hidden) setResultSearch(false);
+    if (reset) {
+      searchModel = null;
+      resetCopyFeedback();
+      if (!findBar.hidden) updateMatches(false);
+      else clearMatch();
+    }
+    $app.trigger('resultToolsChanged');
+  }
+
+  function setResultSearch(open) {
+    findBar.hidden = !open;
+    findButton.hidden = open;
+    findButton.setAttribute('aria-expanded', open);
+    if (open) {
+      queryInput.focus();
+      queryInput.select();
+      updateMatches(true);
+    } else {
+      clearMatch();
+      matchCount.textContent = '';
+    }
+  }
+
+  function snapshotResult() {
+    var panel = panels.get(activeTab);
+    var result = resultsFor(documentId)[activeTab];
+    var parts = [];
+    var chunks = [];
+    var length = 0;
+
+    function append(value, node) {
+      if (!value) return;
+      if (node) chunks.push({node: node, start: length, end: length + value.length});
+      parts.push(value);
+      length += value.length;
+    }
+
+    function appendNodes(root, excluded) {
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        var node = walker.currentNode;
+        if (!excluded?.contains(node)) append(node.data, node);
+      }
+    }
+
+    if (result?.replacements?.length) {
+      var sourceLines = result.source.split('\n');
+      Array.from(panel.content.children).forEach(function(line, i) {
+        if (i) append('\n');
+        var variant = line.querySelector('.repl-line.active, .repl-line.ahead.first, .repl-line.behind.last');
+        if (variant) {
+          appendNodes(variant, variant.querySelector(variant.classList.contains('ahead') ? '.new' : '.old'));
+        } else if (sourceLines[i]) {
+          appendNodes(line);
+        }
+      });
+    } else {
+      appendNodes(panel.content);
+    }
+
+    return {text: parts.join(''), chunks: chunks};
+  }
+
+  function matchRange(match) {
+    var chunks = searchModel.chunks;
+    function locate(offset) {
+      var low = 0;
+      var high = chunks.length;
+      while (low < high) {
+        var middle = Math.floor((low + high) / 2);
+        if (chunks[middle].end <= offset) low = middle + 1;
+        else high = middle;
+      }
+      return chunks[low];
+    }
+    var from = locate(match.index);
+    var end = match.index + match[0].length;
+    var to = locate(end - 1);
+    if (!from || !to) return null;
+    var range = document.createRange();
+    range.setStart(from.node, Math.max(0, match.index - from.start));
+    range.setEnd(to.node, Math.min(to.node.length, end - to.start));
+    return range;
+  }
+
+  function showMatch(scroll) {
+    clearMatch();
+    previousMatch.disabled = nextMatch.disabled = matches.length < 2;
+    matchCount.textContent = matches.length ? (matchIndex + 1) + ' / ' + matches.length
+      : queryInput.value ? 'No matches' : '';
+    if (!matches.length) return;
+    var range = matchRange(matches[matchIndex]);
+    if (!range) return;
+    if (window.CSS?.highlights && window.Highlight) {
+      CSS.highlights.set('ppg-result-match', new Highlight(range));
+    } else {
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      fallbackRange = range;
+    }
+    if (!scroll) return;
+    var panel = panels.get(activeTab);
+    var scroller = panel.scroller;
+    var bounds = scroller.getBoundingClientRect();
+    var match = range.getBoundingClientRect();
+    var inset = panel.gutter?.getBoundingClientRect().width || 0;
+    if (match.top < bounds.top || match.bottom > bounds.bottom) {
+      scroller.scrollTop += match.top - bounds.top - scroller.clientHeight / 2;
+    }
+    if (match.left < bounds.left + inset || match.right > bounds.left + scroller.clientWidth) {
+      scroller.scrollLeft += match.left - bounds.left - inset - 8;
+    }
+  }
+
+  function updateMatches(scroll) {
+    if (!searchModel) searchModel = snapshotResult();
+    var query = queryInput.value;
+    var literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    matches = query ? Array.from(searchModel.text.matchAll(new RegExp(literal, 'gi'))) : [];
+    matchIndex = 0;
+    showMatch(scroll);
+  }
+
+  function stepMatch(direction) {
+    if (!matches.length) return;
+    matchIndex = (matchIndex + direction + matches.length) % matches.length;
+    showMatch(true);
+  }
+
+  findButton.addEventListener('click', function() { setResultSearch(true); });
+  outputElement('#close-result-search').addEventListener('click', function() {
+    setResultSearch(false);
+    findButton.focus();
+  });
+  queryInput.addEventListener('input', function() { updateMatches(true); });
+  queryInput.addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      stepMatch(event.shiftKey ? -1 : 1);
+    }
+  });
+  findBar.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    setResultSearch(false);
+    findButton.focus();
+  });
+  previousMatch.addEventListener('click', function() { stepMatch(-1); });
+  nextMatch.addEventListener('click', function() { stepMatch(1); });
+  $output.on('keydown', function(event) {
+    if (!resultTools.hidden && (event.ctrlKey || event.metaKey) && !event.altKey &&
+        !event.shiftKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      setResultSearch(true);
+    }
+  });
+
+  function selectCopyText(node) {
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  copyResult.addEventListener('click', async function() {
+    var panel = panels.get(activeTab);
+    var result = resultsFor(documentId)[activeTab];
+    try {
+      await navigator.clipboard.writeText(snapshotResult().text);
+      copyStatus.textContent = 'Result copied';
+      copyResult.querySelector('span').textContent = 'Copied';
+      copyResult.classList.add('copied');
+    } catch {
+      if (result?.replacements?.length) {
+        copyStatus.textContent = 'Could not copy result.';
+        copyResult.querySelector('span').textContent = 'Copy failed';
+      } else {
+        selectCopyText(panel.content);
+        copyStatus.textContent = 'Result selected for copying';
+        copyResult.querySelector('span').textContent = 'Selected';
+      }
+    }
+    clearTimeout(copyReset);
+    copyReset = setTimeout(resetCopyFeedback, 2500);
+  });
+
   $('#panel-build .copy-build-log').on('click', async function() {
     var panel = panels.get('build');
     var status = panel.element.querySelector('.copy-build-status');
@@ -374,11 +603,7 @@ window.PPG = (function (self) {
       await navigator.clipboard.writeText(panel.content.textContent);
       status.textContent = 'Copied';
     } catch {
-      var range = document.createRange();
-      range.selectNodeContents(panel.content);
-      var selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
+      selectCopyText(panel.content);
       status.textContent = 'Log selected for copying';
     }
   });
@@ -437,7 +662,10 @@ window.PPG = (function (self) {
   function renderPanel(name, result) {
     var panel = panels.get(name);
     panel.content.replaceChildren();
-    if (panel.gutter) panel.gutter.textContent = '';
+    if (panel.gutter) {
+      panel.gutter.textContent = '';
+      panel.gutter.hidden = true;
+    }
     panel.empty.hidden = !!result && !!result.text.trim();
     panel.empty.textContent = result ? 'No results to display.' : 'No results yet.';
     if (name === 'build') renderDiagnostics(result);
@@ -450,10 +678,13 @@ window.PPG = (function (self) {
     } else if (result) {
       panel.content.textContent = result.text;
     }
-    if (panel.empty.hidden === false) return;
-    var lines = result?.replacements?.length ? result.source.split('\n').length
-      : panel.content.textContent.replace(/\n$/, '').split('\n').length;
-    if (result && panel.gutter) panel.gutter.textContent = Array.from({length: lines}, function(_, i) { return i + 1; }).join('\n');
+    if (panel.empty.hidden && panel.gutter) {
+      var lines = result?.replacements?.length ? result.source.split('\n').length
+        : panel.content.textContent.replace(/\n$/, '').split('\n').length;
+      panel.gutter.textContent = Array.from({length: lines}, function(_, i) { return i + 1; }).join('\n');
+      panel.gutter.hidden = false;
+    }
+    if (name === activeTab) refreshResultTools(true);
   }
 
   function renderDiagnostics(result) {
@@ -506,6 +737,7 @@ window.PPG = (function (self) {
     if (this.getAttribute('aria-disabled') === 'true') return;
     var result = resultsFor(documentId).macros;
     setMacroStep(result, result.step + (this.classList.contains('forward') ? 1 : -1), true);
+    refreshResultTools(true);
   });
 
   function escape(str) {

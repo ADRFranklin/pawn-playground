@@ -124,7 +124,7 @@ test('workspace navigation, mobile documents, and output resizing stay usable', 
   await expect(page.getByRole('link', {name: 'New document'})).toBeInViewport();
   await expect(page.getByRole('button', {name: 'Close documents'})).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('dialog', {name: 'Documents'}).getByRole('button', {name: 'Delete document'})).toBeFocused();
+  await expect(page.getByRole('dialog', {name: 'Documents'}).getByRole('button', {name: 'Actions for demo'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.sidebar')).toBeHidden();
   await expect(sidebarToggle).toBeFocused();
@@ -517,4 +517,94 @@ test('line wrap is remembered and applied when switching documents', async ({pag
   await page.reload();
   await expect(wrapButton).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(wraps).toBe(true);
+});
+
+test('compiler shortcuts work from the output panel and leave dialog input alone', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('link', {name: 'New document'}).click();
+  await expect(page.locator('#new-doc-name')).toBeFocused();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('#compile-status')).toHaveText('ready');
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', {name: 'Output'}).click();
+  await page.getByRole('tabpanel', {name: 'Output'}).focus();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('#compile-status')).toHaveText('Done');
+  await page.keyboard.press('Alt+Shift+A');
+  await expect(page.getByRole('tab', {name: 'ASM'})).toHaveAttribute('aria-selected', 'true');
+});
+
+test('document actions support context click, keyboard rename, and delete confirmation', async ({page}) => {
+  await page.goto('/');
+  const source = await page.evaluate(() => window.PPG.getCurrentCode());
+  await page.getByRole('link', {name: 'demo', exact: true}).click({button: 'right'});
+  const rename = page.getByRole('button', {name: 'Rename', exact: true});
+  await expect(rename).toBeFocused();
+  await expect(page.locator('#delete-doc-modal')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', {name: 'Rename document'})).toBeVisible();
+  await expect(page.locator('#new-doc-name')).toHaveValue('demo');
+  await page.locator('#new-doc-name').fill('renamed');
+  await page.getByRole('dialog', {name: 'Rename document'}).getByRole('button', {name: 'Rename'}).click();
+  await expect(page.locator('#active-document-name')).toHaveText('renamed');
+  expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe(source);
+  await page.waitForFunction(() => JSON.parse(localStorage.ppgDocuments)[0].name === 'renamed');
+  const actions = page.getByRole('button', {name: 'Actions for renamed'});
+  await expect(actions).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.locator('.document-actions').getByRole('button', {name: 'Delete'}).click();
+  await expect(page.locator('#delete-doc-modal')).toBeVisible();
+  await page.locator('#delete-doc-modal').getByRole('button', {name: 'Cancel'}).click();
+  await expect(page.getByRole('link', {name: 'renamed', exact: true})).toBeVisible();
+});
+
+test('listing numbers stay pinned and result search finds literal text and copies the listing', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({width: 1100, height: 780});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Dock output right'}).click();
+  await page.locator('#compile-lst').click();
+  const listing = page.locator('.compiler-output-lst');
+  await expect(listing).not.toBeEmpty();
+  const scroller = page.locator('#panel-lst .scroller');
+  const gutter = page.locator('#panel-lst .output-gutter');
+  const initial = await gutter.boundingBox();
+  expect(initial.width).toBeGreaterThanOrEqual(58);
+  await scroller.evaluate(element => { element.scrollLeft = 160; });
+  expect(await scroller.evaluate(element => element.scrollLeft)).toBe(160);
+  expect((await gutter.boundingBox()).x).toBe(initial.x);
+
+  await page.getByRole('tabpanel', {name: 'LST'}).focus();
+  await page.keyboard.press('Control+f');
+  const query = page.getByRole('searchbox', {name: 'Find in result'});
+  await query.fill('ITEMS[5]');
+  await expect(page.locator('#result-match-count')).toHaveText('1 / 1');
+  expect(await scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await query.fill('#file');
+  const count = page.locator('#result-match-count');
+  await expect(count).toHaveText(/^1 \/ \d+$/);
+  await query.press('Enter');
+  await expect(count).toHaveText(/^2 \/ \d+$/);
+  await query.press('Shift+Enter');
+  await expect(count).toHaveText(/^1 \/ \d+$/);
+  await query.press('Escape');
+  await expect(page.getByRole('button', {name: 'Find', exact: true})).toBeFocused();
+  await page.getByRole('button', {name: 'Copy result'}).click();
+  await expect(page.locator('#copy-result-status')).toHaveText('Result copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText()) === await listing.textContent()).toBe(true);
+});
+
+test('copying Macros uses the source displayed at the current step', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const source = await page.evaluate(() => window.PPG.getCurrentCode());
+  await page.locator('#compile-macros').click();
+  const copy = page.getByRole('button', {name: 'Copy result'});
+  await copy.click();
+  await expect(page.locator('#copy-result-status')).toHaveText('Result copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+  await page.getByRole('button', {name: 'Next macro step'}).click();
+  await copy.click();
+  await expect(page.locator('#copy-result-status')).toHaveText('Result copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).not.toBe(source);
 });

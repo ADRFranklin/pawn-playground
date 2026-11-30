@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=14">
+  <link rel="stylesheet" href="/css/ppg.css?v=15">
 </head>
 
 <body>
@@ -149,10 +149,32 @@
           </div>
         </div>
         <div class="output-body" id="compiler-results">
+          <div class="result-tools" hidden>
+            <button class="source-control" id="find-result" type="button" aria-expanded="false" aria-controls="result-search">
+              <i class="bi bi-search" aria-hidden="true"></i> Find
+            </button>
+            <div class="result-search" id="result-search" role="search" aria-label="Find in result" hidden>
+              <input id="result-query" type="search" aria-label="Find in result" placeholder="Find in result" autocomplete="off">
+              <span id="result-match-count" role="status"></span>
+              <button class="source-control" id="previous-match" type="button" aria-label="Previous match" title="Previous match">
+                <i class="bi bi-chevron-up" aria-hidden="true"></i>
+              </button>
+              <button class="source-control" id="next-match" type="button" aria-label="Next match" title="Next match">
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+              </button>
+              <button class="source-control" id="close-result-search" type="button" aria-label="Close find" title="Close find">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </div>
+            <button class="source-control copy-result" type="button" aria-label="Copy result" title="Copy result">
+              <i class="bi bi-copy" aria-hidden="true"></i> <span>Copy</span>
+            </button>
+            <span id="copy-result-status" class="visually-hidden" role="status"></span>
+          </div>
           <div class="result-panel" id="panel-output" role="tabpanel" aria-labelledby="tab-output" tabindex="0">
             <div class="result-note" hidden></div>
-            <div class="scroller">
-              <div class="output-gutter" aria-hidden="true"></div>
+            <div class="scroller numbered-result">
+              <div class="output-gutter" aria-hidden="true" hidden></div>
               <pre class="program-output"></pre>
               <p class="result-empty">No results yet.</p>
             </div>
@@ -172,24 +194,24 @@
           </div>
           <div class="result-panel" id="panel-lst" role="tabpanel" aria-labelledby="tab-lst" tabindex="0" hidden>
             <div class="result-note" hidden></div>
-            <div class="scroller">
-              <div class="output-gutter" aria-hidden="true"></div>
+            <div class="scroller numbered-result">
+              <div class="output-gutter" aria-hidden="true" hidden></div>
               <pre class="compiler-output-lst cm-s-pawn"></pre>
               <p class="result-empty">No results yet.</p>
             </div>
           </div>
           <div class="result-panel" id="panel-asm" role="tabpanel" aria-labelledby="tab-asm" tabindex="0" hidden>
             <div class="result-note" hidden></div>
-            <div class="scroller">
-              <div class="output-gutter" aria-hidden="true"></div>
+            <div class="scroller numbered-result">
+              <div class="output-gutter" aria-hidden="true" hidden></div>
               <pre class="compiler-output-asm cm-s-pawn"></pre>
               <p class="result-empty">No results yet.</p>
             </div>
           </div>
           <div class="result-panel" id="panel-macros" role="tabpanel" aria-labelledby="tab-macros" tabindex="0" hidden>
             <div class="result-note" hidden></div>
-            <div class="scroller">
-              <div class="output-gutter" aria-hidden="true"></div>
+            <div class="scroller numbered-result">
+              <div class="output-gutter" aria-hidden="true" hidden></div>
               <pre class="compiler-output-macros cm-s-pawn"></pre>
               <p class="result-empty">No results yet.</p>
             </div>
@@ -269,7 +291,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=6"></script>
+  <script src="/js/ppg-editor.bundle.js?v=7"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

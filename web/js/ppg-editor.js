@@ -1,4 +1,4 @@
-import {EditorState, Compartment, Prec} from '@codemirror/state';
+import {EditorState, Compartment} from '@codemirror/state';
 import {EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars,
   drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine} from '@codemirror/view';
 import {history, defaultKeymap, historyKeymap, indentWithTab, deleteLine, selectLine,
@@ -39,10 +39,22 @@ window.PPG = (function (self) {
   }
   let view;
 
-  const shortcuts = [
-    ['Ctrl-Enter', '#run'], ['Alt-Shift-c', '#compile'],
-    ['Alt-Shift-l', '#compile-lst'], ['Alt-Shift-a', '#compile-asm'], ['Alt-Shift-m', '#compile-macros']
-  ].map(([key, selector]) => ({key, run: () => { $(selector).trigger('click'); return true; }}));
+  const compileKeys = {c: 'compile', l: 'compile-lst', a: 'compile-asm', m: 'compile-macros'};
+  document.addEventListener('keydown', event => {
+    const target = event.target;
+    if (!target.closest?.('.app') || target.closest('[aria-modal="true"]') ||
+        target.matches('input, textarea, select') || (target.isContentEditable && !target.closest('.cm-content'))) return;
+    let action;
+    if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.key === 'Enter') {
+      action = 'run';
+    } else if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      action = compileKeys[event.key.toLowerCase()] || compileKeys[event.code?.replace(/^Key/, '').toLowerCase()];
+    }
+    if (!action || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) document.getElementById(action).click();
+  }, true);
 
   const sublimeKeymap = [
     {key: 'Mod-d', run: selectNextOccurrence},
@@ -72,7 +84,7 @@ window.PPG = (function (self) {
       highlightActiveLine(), highlightSelectionMatches(), bracketMatching(),
       indentOnInput(), closeBrackets(), foldGutter({openText: '−', closedText: '+'}), lintGutter(),
       autocompletion(), pawnLanguage.data.of({autocomplete: completeFromList(pawnCompletions)}),
-      Prec.highest(keymap.of(shortcuts)), keymapConfig.of(selectedKeymap()), wrapConfig.of(wrappingExtension()),
+      keymapConfig.of(selectedKeymap()), wrapConfig.of(wrappingExtension()),
       EditorView.updateListener.of(update => {
         if (!docs?.[activeDoc]?.uid) return;
         docs[activeDoc].state = update.state;
@@ -187,6 +199,7 @@ window.PPG = (function (self) {
   var $deleteDocConfirm = $('#delete-doc-confirm');
   var bsDeleteDocModal = new bootstrap.Modal($deleteDocModal[0]);
   var _pendingDeleteDoc = null;
+  var openDocumentActions = null;
 
   function promptDeleteDocument(docIdx) {
     if (docIdx === 0) return;
@@ -205,19 +218,22 @@ window.PPG = (function (self) {
 
   $deleteDocModal.on('hidden.bs.modal', function() { _pendingDeleteDoc = null; });
 
-  function isNameTaken(name) {
+  function isNameTaken(name, exceptUid) {
     for (var i = 0; i < docs.length; i++) {
-      if (docs[i].name === name) return true;
+      if (docs[i].name === name && (exceptUid === undefined || docs[i].uid !== exceptUid)) return true;
     }
     return false;
   }
 
-  function promptNewDocument(callback) {
-    $newDocInput.val('').removeClass('is-invalid');
+  function promptNewDocument(callback, rename) {
+    $('#new-doc-modal-label').text(rename ? 'Rename document' : 'New document');
+    $newDocConfirm.text(rename ? 'Rename' : 'Create');
+    $newDocInput.val(rename?.name || '').removeClass('is-invalid');
     bsNewDocModal.show();
 
     $newDocModal.one('shown.bs.modal', function() {
       $newDocInput.trigger('focus');
+      if (rename) $newDocInput[0].select();
     });
 
     function tryCreate() {
@@ -227,7 +243,7 @@ window.PPG = (function (self) {
         $newDocInput.trigger('focus');
         return;
       }
-      if (isNameTaken(name)) {
+      if (isNameTaken(name, rename?.uid)) {
         $newDocInput.addClass('is-invalid').next('.invalid-feedback').text('A document with that name already exists.');
         $newDocInput.trigger('focus');
         return;
@@ -281,29 +297,38 @@ window.PPG = (function (self) {
     var current = docs[activeDoc];
     $('#active-document-name, #active-document-toggle').text(current.name).attr('title', current.name);
     $('#save-preview').prop('hidden', !current.preview);
-    var focusedRow = document.activeElement.closest('.document-list a');
-    var focusedId = focusedRow?.dataset.docId;
-    var focusedDelete = document.activeElement.matches('.doc-delete-btn');
+    var focused = document.activeElement;
+    var focusedId = focused.closest('.document-row')?.dataset.docUid;
+    var focusedAction = focused.dataset.docAction;
     var scrollTop = $documentList[0].scrollTop;
     var focusTarget;
     $documentList.empty();
     docs.slice(1).forEach(function(doc, offset) {
       var idx = offset + 1;
+      var $row = $('<div class="document-row"/>').attr('data-doc-uid', doc.uid)
+        .toggleClass('active', idx === activeDoc);
+      var $main = $('<div class="document-row-main"/>').appendTo($row);
       var $item = $('<a class="list-group-item" href="#"/>')
-        .toggleClass('active', idx === activeDoc)
         .attr('aria-current', idx === activeDoc ? 'true' : null)
-        .attr('data-doc-id', doc.uid)
-        .data('doc-idx', idx);
-      $('<span class="doc-item-name"/>').text(doc.name).appendTo($item);
-      var $delBtn = $('<span class="doc-delete-btn" role="button" tabindex="0" title="Delete document" aria-label="Delete document"/>')
-        .html('<i class="bi bi-x"></i>')
+        .attr({'data-doc-id': doc.uid, title: doc.name})
         .data('doc-idx', idx)
-        .appendTo($item);
-      $item
-        .on('mouseenter', function() { $delBtn.css({ opacity: '0.6', 'pointer-events': 'auto' }); })
-        .on('mouseleave', function() { $delBtn.css({ opacity: '', 'pointer-events': '' }); });
-      $documentList.append($item);
-      if (String(doc.uid) === focusedId) focusTarget = focusedDelete ? $delBtn[0] : $item[0];
+        .appendTo($main);
+      $('<span class="doc-item-name"/>').text(doc.name).appendTo($item);
+      var actionsId = 'document-actions-' + doc.uid;
+      var $trigger = $('<button class="doc-actions-toggle" data-doc-action="toggle" type="button"/>')
+        .attr({'aria-label': 'Actions for ' + doc.name, 'aria-controls': actionsId,
+          'aria-expanded': openDocumentActions === doc.uid, title: 'Document actions'})
+        .html('<i class="bi bi-three-dots" aria-hidden="true"></i>').appendTo($main);
+      var $actions = $('<div class="document-actions"/>').attr('id', actionsId)
+        .prop('hidden', openDocumentActions !== doc.uid).appendTo($row);
+      $('<button class="source-control" type="button" data-doc-action="rename">Rename</button>').appendTo($actions);
+      $('<button class="source-control" type="button" data-doc-action="delete">Delete</button>').appendTo($actions);
+      $documentList.append($row);
+      if (String(doc.uid) === focusedId) {
+        focusTarget = Array.from($row[0].querySelectorAll('[data-doc-action]'))
+          .find(button => button.dataset.docAction === focusedAction) || $item[0];
+        if (focusTarget.closest('[hidden]')) focusTarget = $trigger[0];
+      }
     });
     $documentList[0].scrollTop = scrollTop;
     if (focusedId) (focusTarget || document.querySelector('.new-doc')).focus({preventScroll: true});
@@ -462,25 +487,67 @@ window.PPG = (function (self) {
     e.preventDefault();
   });
 
-  $documentList.on('click', '.doc-delete-btn', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    promptDeleteDocument($(this).data('doc-idx'));
-  });
+  function showDocumentActions(uid, focusAction) {
+    openDocumentActions = uid;
+    $documentList.find('.document-row').each(function() {
+      var open = Number(this.dataset.docUid) === uid;
+      var trigger = this.querySelector('.doc-actions-toggle');
+      trigger.setAttribute('aria-expanded', open);
+      this.querySelector('.document-actions').hidden = !open;
+      if (open) {
+        var action = focusAction ? this.querySelector('[data-doc-action="rename"]') : trigger;
+        action.focus();
+        this.querySelector('.document-actions').scrollIntoView({block: 'nearest'});
+      }
+    });
+  }
 
-  $documentList.on('keydown', '.doc-delete-btn', function(e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      promptDeleteDocument($(this).data('doc-idx'));
+  function restoreDocumentActionsFocus(modal, uid) {
+    modal.one('hidden.bs.modal', function() {
+      if (!window.matchMedia('(min-width: 768px)').matches || $documentList.closest('[hidden]').length) return;
+      var trigger = $documentList.find('[data-doc-uid="' + uid + '"] .doc-actions-toggle')[0];
+      (trigger || document.querySelector('.new-doc')).focus({preventScroll: true});
+    });
+  }
+
+  $documentList.on('click', '[data-doc-action]', function() {
+    var uid = Number(this.closest('.document-row').dataset.docUid);
+    var index = docs.findIndex(doc => doc.uid === uid);
+    if (index < 1) return;
+    switch (this.dataset.docAction) {
+      case 'toggle':
+        showDocumentActions(openDocumentActions === uid ? null : uid);
+        break;
+      case 'rename':
+        showDocumentActions(null);
+        restoreDocumentActionsFocus($newDocModal, uid);
+        promptNewDocument(function(name) {
+          var doc = docs.find(item => item.uid === uid);
+          if (!name || !doc || doc.name === name) return;
+          doc.name = name;
+          syncDocumentList();
+          saveDocuments();
+        }, docs[index]);
+        break;
+      case 'delete':
+        showDocumentActions(null);
+        restoreDocumentActionsFocus($deleteDocModal, uid);
+        promptDeleteDocument(index);
+        break;
     }
+  }).on('contextmenu', '.document-row', function(event) {
+    event.preventDefault();
+    showDocumentActions(Number(this.dataset.docUid), true);
+  }).on('keydown', '.document-row', function(event) {
+    if (event.key !== 'Escape' || openDocumentActions === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showDocumentActions(null);
+    this.querySelector('.doc-actions-toggle').focus();
   });
 
-  $documentList.on('contextmenu', 'a', function(e) {
-    e.preventDefault();
-    var docIdx = $(this).data('doc-idx');
-    if (docIdx !== 0) promptDeleteDocument(docIdx);
-    return false;
+  $(document).on('click', function(event) {
+    if (openDocumentActions !== null && !event.target.closest('.document-row')) showDocumentActions(null);
   });
 
   $('.new-doc').on('click', function(event) {
@@ -497,6 +564,7 @@ window.PPG = (function (self) {
 
   $documentList.on('click', 'a', function(e) {
     e.preventDefault();
+    showDocumentActions(null);
     setActiveDocument($(this).data('doc-idx'));
     saveDocuments();
     view.focus();
