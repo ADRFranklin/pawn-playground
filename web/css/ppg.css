@@ -495,6 +495,7 @@ a {
 /* ---- Editor pane -------------------------------------------------------- */
 
 .source-pane {
+  container: editor-pane / inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -580,7 +581,7 @@ a {
   background: var(--btn-hover);
 }
 
-@media (max-width: 479px) {
+@container editor-pane (width < 600px) {
   .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) #source-actions-menu {
     display: inline-flex;
   }
@@ -1261,10 +1262,6 @@ a {
   flex-shrink: 0;
 }
 
-.output-dock {
-  display: none;
-}
-
 .output-docked-right .output-tabs .bi {
   display: none;
 }
@@ -1306,12 +1303,6 @@ a {
   border-radius: 50%;
   background: var(--accent);
   pointer-events: none;
-}
-
-@media (min-width: 1100px) {
-  .output-dock {
-    display: inline-flex;
-  }
 }
 
 .output-toggle {
@@ -1982,6 +1973,14 @@ a:focus-visible,
 
 #document-picker-empty {
   margin: 8px 0 0;
+}
+
+@media (width < 768px) and (height > 280px) {
+  #open-document-picker,
+  #editor-settings {
+    min-width: 36px;
+    min-height: 36px;
+  }
 }
 
 @media (max-width: 767px) {

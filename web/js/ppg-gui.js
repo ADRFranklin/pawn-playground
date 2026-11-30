@@ -242,6 +242,8 @@ window.PPG = (function (self) {
   function updateOutputLayout() {
     var limits = outputLimits();
     var side = isSideDocked();
+    if (!wide.matches && document.activeElement === dockToggle) outputToggle.focus({preventScroll: true});
+    dockToggle.hidden = !wide.matches;
     workspace.classList.toggle('output-docked-right', side);
     output.classList.toggle('output-overlay', limits.overlay);
     updateFullResults(outputExpanded && !!limits.full && !$app.hasClass('sidebar-open'));

@@ -400,6 +400,10 @@ test('a late compiler result preserves the current tab and focus', async ({page}
 test('the document header opens the mobile drawer and output can dock right on wide screens', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
+  for (const name of ['Switch document', 'Editor settings']) {
+    const target = await page.getByRole('button', {name}).boundingBox();
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(36);
+  }
   const documentName = page.getByRole('button', {name: 'demo', exact: true});
   await documentName.click();
   await expect(page.getByRole('dialog', {name: 'Documents'})).toBeVisible();
@@ -424,7 +428,13 @@ test('the document header opens the mobile drawer and output can dock right on w
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
   await page.setViewportSize({width: 1440, height: 900});
   await expect(pane).toHaveCSS('width', `${output.width + 24}px`);
-  await page.getByRole('button', {name: 'Dock output below'}).click();
+  const dockBelow = page.getByRole('button', {name: 'Dock output below'});
+  await dockBelow.focus();
+  await page.setViewportSize({width: 1099, height: 900});
+  await expect(page.getByRole('button', {name: 'Collapse output'})).toBeFocused();
+  await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
+  await page.setViewportSize({width: 1440, height: 900});
+  await dockBelow.click();
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
 });
 
@@ -826,7 +836,7 @@ test('a short phone keeps the shared document name visible with both contextual 
       json: {code: ['main() {', '  unknown_function();', '}'].join('\n')}
     }));
     await page.goto(baseURL + '/s/compact-actions');
-    const filename = page.getByRole('button', {name: 'Shared snippet'});
+    const filename = page.getByRole('button', {name: 'Shared snippet', exact: true});
     await expect(filename).toBeVisible();
     await page.locator('#compile').click();
     await expect(page.locator('#compile-status')).toHaveText('1 error');
@@ -839,8 +849,14 @@ test('a short phone keeps the shared document name visible with both contextual 
     await actions.click();
     const save = page.getByRole('button', {name: 'Save as document'});
     await expect(save).toBeVisible();
-    await page.setViewportSize({width: 520, height: 230});
+    await page.setViewportSize({width: 650, height: 230});
     await expect(save).toBeInViewport({ratio: 1});
+    await page.setViewportSize({width: 1100, height: 800});
+    await page.getByRole('button', {name: 'Dock output right'}).click();
+    await expect(actions).toBeVisible();
+    const desktopFilename = page.locator('#active-document-name');
+    expect(await desktopFilename.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.getByRole('button', {name: 'Collapse output'}).click();
     await page.setViewportSize({width: 390, height: 230});
     expect(await filename.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await actions.click();

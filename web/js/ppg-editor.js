@@ -691,13 +691,13 @@ window.PPG = (function (self) {
   self.openSharedPreview = function(code) {
     createDocument('Shared snippet', code, true);
   };
-  window.matchMedia('(max-width: 479px)').addEventListener('change', function(event) {
-    if (event.matches) return;
-    const trigger = document.getElementById('source-actions-menu');
+  const trigger = document.getElementById('source-actions-menu');
+  new ResizeObserver(function() {
+    if (getComputedStyle(trigger).display !== 'none') return;
     const hadFocus = document.activeElement === trigger;
     bootstrap.Dropdown.getInstance(trigger)?.hide();
     if (hadFocus) trigger.parentElement.querySelector('.dropdown-item:not([hidden])')?.focus();
-  });
+  }).observe(trigger.closest('.source-pane'));
   $('#save-preview').on('click', function() {
     var preview = docs[activeDoc];
     if (!preview.preview) return;
