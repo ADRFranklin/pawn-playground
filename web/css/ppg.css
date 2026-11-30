@@ -124,8 +124,19 @@ a {
 }
 
 .combined-topbar .app-navbar .toolbar {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.combined-topbar .app-navbar .toolbar::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -10px;
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .combined-topbar .app-navbar .toolbar-btn {
