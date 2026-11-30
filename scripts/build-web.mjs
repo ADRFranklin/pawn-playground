@@ -20,11 +20,17 @@ await Promise.all(Object.entries(vendors).map(([source, target]) =>
   copyFile(`node_modules/${source}`, `web/vendor/${target}`)));
 
 const favicon = await readFile('web/favicon.svg');
-await Promise.all([192, 512, 180].map(size => sharp(favicon)
-  .resize(size, size).flatten({background: '#1a1a1e'}).png().toFile(`web/icons/pawn-${size}.png`)));
-const inset = await sharp(favicon).resize(320, 320).png().toBuffer();
-await sharp({create: {width: 512, height: 512, channels: 4, background: '#1a1a1e'}})
-  .composite([{input: inset, left: 96, top: 96}]).png().toFile('web/icons/pawn-maskable-512.png');
+const iconBackground = '#1a1625';
+await Promise.all([192, 512].map(size => sharp(favicon)
+  .resize(size, size).png().toFile(`web/icons/pawn-${size}.png`)));
+await sharp(favicon).resize(180, 180).flatten({background: iconBackground})
+  .png().toFile('web/icons/pawn-180.png');
+
+// Keep the pawn at the same scale on a full-bleed background for platform masks.
+const maskableTile = await sharp(favicon).resize(512, 512)
+  .extract({left: 96, top: 96, width: 320, height: 320}).png().toBuffer();
+await sharp({create: {width: 512, height: 512, channels: 3, background: iconBackground}})
+  .composite([{input: maskableTile, gravity: 'centre'}]).png().toFile('web/icons/pawn-maskable-512.png');
 
 const options = {
   entryPoints: ['web/js/ppg-editor.js'], bundle: true, format: 'iife',
