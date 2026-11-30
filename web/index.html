@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=15">
+  <link rel="stylesheet" href="/css/ppg.css?v=16">
 </head>
 
 <body>
@@ -109,6 +109,10 @@
           <button id="active-document-toggle" class="source-name source-control" type="button"
             aria-controls="documents-sidebar" aria-expanded="false"></button>
           <div class="source-actions">
+            <button id="open-document-picker" class="source-control" type="button" aria-label="Switch document"
+              aria-haspopup="dialog" title="Switch document">
+              <i class="bi bi-search" aria-hidden="true"></i><span> Switch document</span>
+            </button>
             <button id="save-preview" class="source-control" type="button" hidden>Save as document</button>
             <button id="return-diagnostic" class="source-control" type="button" hidden>Back to diagnostic</button>
           </div>
@@ -145,6 +149,7 @@
               aria-label="Collapse output" title="Collapse output">
               <i class="bi bi-chevron-down" aria-hidden="true"></i>
               <span class="output-rail-label" aria-hidden="true">Output</span>
+              <span class="output-back-label" aria-hidden="true">Back to editor</span>
             </button>
           </div>
         </div>
@@ -244,6 +249,23 @@
     </div>
   </div>
 
+  <div class="modal fade" id="document-picker" tabindex="-1" aria-labelledby="document-picker-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="document-picker-title">Switch document</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input class="form-control" id="document-picker-query" type="search" placeholder="Filter by name"
+            aria-label="Filter documents" aria-controls="document-picker-results" autocomplete="off">
+          <ul id="document-picker-results" class="document-picker-results"></ul>
+          <p id="document-picker-empty" role="status" hidden>No matching documents.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Delete Document Modal -->
   <div class="modal fade" id="delete-doc-modal" tabindex="-1" aria-labelledby="delete-doc-modal-label"
     aria-hidden="true">
@@ -291,7 +313,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=7"></script>
+  <script src="/js/ppg-editor.bundle.js?v=8"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

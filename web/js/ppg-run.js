@@ -254,14 +254,14 @@ window.PPG = (function (self) {
               return '; line ' + parseInt(line, 16);
             })
           : compiled.lst.replace(/(^#line \d+$\n\s*)+(#line \d+)/mg, '$2').trimStart();
-        results[mode] = {source: source, text: text};
+        results[mode] = {source: source, text: text, search: results[mode]?.search};
         if (mode === 'macros') {
           results.macros.replacements = parseMacroReplacements(compiled.stdout);
           results.macros.step = 1;
         }
         updated.push(mode);
       }
-      var followResult = action.tabRevision === tabRevision;
+      var followResult = action.tabRevision === tabRevision && !findBar.contains(document.activeElement);
       if (followResult) results.tab = target;
       if (!shouldRun && results[target]) results[target].unread = true;
       if (id === documentId) {
@@ -283,7 +283,7 @@ window.PPG = (function (self) {
       };
       action.status = results.build.status;
       action.tone = results.build.tone;
-      var followFailure = action.tabRevision === tabRevision;
+      var followFailure = action.tabRevision === tabRevision && !findBar.contains(document.activeElement);
       if (followFailure) results.tab = 'build';
       results.build.unread = true;
       if (id === documentId) {
@@ -319,6 +319,7 @@ window.PPG = (function (self) {
     var message = [ran.stdout, failed && ran.stderr].filter(Boolean).join('\n');
     results.output = {
       source: source,
+      search: results.output?.search,
       action: action,
       unread: true,
       text: message.trim() ? message : '(no output)',
@@ -403,32 +404,54 @@ window.PPG = (function (self) {
     copyResult.classList.remove('copied');
   }
 
+  function currentSearch() {
+    var result = resultsFor(documentId)[activeTab];
+    if (!result.search) result.search = {query: '', index: 0, open: false};
+    return result.search;
+  }
+
+  function renderSearch(open) {
+    findBar.hidden = !open;
+    findButton.hidden = open;
+    findButton.setAttribute('aria-expanded', open);
+    if (!open) {
+      clearMatch();
+      matchCount.textContent = '';
+    }
+  }
+
   function refreshResultTools(reset) {
     var panel = panels.get(activeTab);
     var available = activeTab !== 'build' && panel.empty.hidden;
     resultTools.hidden = !available;
-    if (!available && !findBar.hidden) setResultSearch(false);
+    renderSearch(available && currentSearch().open);
     if (reset) {
       searchModel = null;
       resetCopyFeedback();
-      if (!findBar.hidden) updateMatches(false);
-      else clearMatch();
+      if (!findBar.hidden) {
+        queryInput.value = currentSearch().query;
+        updateMatches(false);
+      }
     }
     $app.trigger('resultToolsChanged');
   }
 
-  function setResultSearch(open) {
-    findBar.hidden = !open;
-    findButton.hidden = open;
-    findButton.setAttribute('aria-expanded', open);
-    if (open) {
-      queryInput.focus();
-      queryInput.select();
-      updateMatches(true);
-    } else {
-      clearMatch();
-      matchCount.textContent = '';
-    }
+  function openResultSearch() {
+    tabRevision++;
+    self.setOutputExpanded(true);
+    var search = currentSearch();
+    search.open = true;
+    queryInput.value = search.query;
+    renderSearch(true);
+    queryInput.focus();
+    queryInput.select();
+    updateMatches(true);
+  }
+
+  function closeResultSearch() {
+    currentSearch().open = false;
+    renderSearch(false);
+    findButton.focus();
   }
 
   function snapshotResult() {
@@ -528,22 +551,29 @@ window.PPG = (function (self) {
     var query = queryInput.value;
     var literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     matches = query ? Array.from(searchModel.text.matchAll(new RegExp(literal, 'gi'))) : [];
-    matchIndex = 0;
+    var search = currentSearch();
+    matchIndex = Math.min(search.index, Math.max(0, matches.length - 1));
+    search.index = matchIndex;
     showMatch(scroll);
   }
 
   function stepMatch(direction) {
     if (!matches.length) return;
+    tabRevision++;
     matchIndex = (matchIndex + direction + matches.length) % matches.length;
+    currentSearch().index = matchIndex;
     showMatch(true);
   }
 
-  findButton.addEventListener('click', function() { setResultSearch(true); });
-  outputElement('#close-result-search').addEventListener('click', function() {
-    setResultSearch(false);
-    findButton.focus();
+  findButton.addEventListener('click', openResultSearch);
+  outputElement('#close-result-search').addEventListener('click', closeResultSearch);
+  queryInput.addEventListener('input', function() {
+    tabRevision++;
+    var search = currentSearch();
+    if (search.query !== queryInput.value) search.index = 0;
+    search.query = queryInput.value;
+    updateMatches(true);
   });
-  queryInput.addEventListener('input', function() { updateMatches(true); });
   queryInput.addEventListener('keydown', function(event) {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -553,8 +583,7 @@ window.PPG = (function (self) {
   findBar.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
     event.preventDefault();
-    setResultSearch(false);
-    findButton.focus();
+    closeResultSearch();
   });
   previousMatch.addEventListener('click', function() { stepMatch(-1); });
   nextMatch.addEventListener('click', function() { stepMatch(1); });
@@ -562,7 +591,7 @@ window.PPG = (function (self) {
     if (!resultTools.hidden && (event.ctrlKey || event.metaKey) && !event.altKey &&
         !event.shiftKey && event.key.toLowerCase() === 'f') {
       event.preventDefault();
-      setResultSearch(true);
+      openResultSearch();
     }
   });
 

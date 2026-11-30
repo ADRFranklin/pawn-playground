@@ -332,7 +332,79 @@ window.PPG = (function (self) {
     });
     $documentList[0].scrollTop = scrollTop;
     if (focusedId) (focusTarget || document.querySelector('.new-doc')).focus({preventScroll: true});
+    if (pickerElement?.classList.contains('show')) renderDocumentPicker();
   }
+
+  var pickerElement = document.getElementById('document-picker');
+  var picker = new bootstrap.Modal(pickerElement);
+  var pickerTrigger = document.getElementById('open-document-picker');
+  var pickerQuery = document.getElementById('document-picker-query');
+  var pickerResults = document.getElementById('document-picker-results');
+  var pickerEmpty = document.getElementById('document-picker-empty');
+  var pickedDocument = false;
+
+  function renderDocumentPicker() {
+    var query = pickerQuery.value.trim().toLowerCase();
+    var focused = document.activeElement.dataset.pickerUid;
+    var fragment = document.createDocumentFragment();
+    docs.slice(1).filter(doc => doc.name.toLowerCase().includes(query)).forEach(function(doc) {
+      var entry = document.createElement('li');
+      var button = document.createElement('button');
+      button.className = 'dropdown-item';
+      button.type = 'button';
+      button.textContent = doc.name;
+      button.dataset.pickerUid = doc.uid;
+      if (doc.uid === docs[activeDoc].uid) button.setAttribute('aria-current', 'true');
+      entry.append(button);
+      fragment.append(entry);
+    });
+    pickerResults.replaceChildren(fragment);
+    pickerEmpty.hidden = pickerResults.childElementCount !== 0;
+    if (focused) {
+      var equivalent = Array.from(pickerResults.querySelectorAll('button')).find(button => button.dataset.pickerUid === focused);
+      (equivalent || pickerQuery).focus();
+    }
+  }
+
+  pickerTrigger.addEventListener('click', function() {
+    pickedDocument = false;
+    pickerQuery.value = '';
+    renderDocumentPicker();
+    picker.show();
+  });
+  pickerElement.addEventListener('shown.bs.modal', function() { pickerQuery.focus(); });
+  pickerElement.addEventListener('hide.bs.modal', function() {
+    if (pickerElement.contains(document.activeElement)) document.activeElement.blur();
+  });
+  pickerElement.addEventListener('hidden.bs.modal', function() {
+    if (pickedDocument) view.focus();
+    else pickerTrigger.focus();
+  });
+  pickerQuery.addEventListener('input', renderDocumentPicker);
+  pickerResults.addEventListener('click', function(event) {
+    var selected = event.target.closest('[data-picker-uid]');
+    if (!selected) return;
+    var index = docs.findIndex(doc => String(doc.uid) === selected.dataset.pickerUid);
+    if (index < 1) return;
+    pickedDocument = true;
+    setActiveDocument(index);
+    saveDocuments();
+    picker.hide();
+  });
+  pickerElement.addEventListener('keydown', function(event) {
+    var rows = Array.from(pickerResults.querySelectorAll('button'));
+    if (!rows.length) return;
+    var current = rows.indexOf(document.activeElement);
+    if (event.key === 'Enter' && event.target === pickerQuery && !event.isComposing) {
+      event.preventDefault();
+      rows[0].click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (event.key === 'ArrowUp' && current === 0) pickerQuery.focus();
+      else if (event.key === 'ArrowUp' && current === -1) rows.at(-1).focus();
+      else rows[Math.min(rows.length - 1, current + (event.key === 'ArrowDown' ? 1 : -1))].focus();
+    }
+  });
 
   function readRevision() {
     return Number(localStorage[storageKeys.revision]) || 0;

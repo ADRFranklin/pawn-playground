@@ -17,6 +17,11 @@ window.PPG = (function (self) {
   var desktop = window.matchMedia('(min-width: 768px)');
   var expandedOutputHeight = Number(localStorage.outputHeight) || Math.round(window.innerHeight * 0.24);
   var outputExpanded;
+  var fullResults = false;
+  var fullResultsBackground = [
+    ...$app.children('.app-navbar, .toolbar, .sidebar, .status-bar').toArray(),
+    workspace.querySelector('.source-pane')
+  ];
 
   output.style.height = expandedOutputHeight + 'px';
   self.setOutputExpanded = function(expanded) {
@@ -28,12 +33,8 @@ window.PPG = (function (self) {
     outputExpanded = expanded;
     output.classList.toggle('output-collapsed', !expanded);
     outputBody.hidden = !expanded;
-    separator.hidden = !expanded;
-    updateOutputLayout();
-    var label = expanded ? 'Collapse output' : 'Expand output';
     outputToggle.setAttribute('aria-expanded', expanded);
-    outputToggle.setAttribute('aria-label', label);
-    outputToggle.title = label;
+    updateOutputLayout();
     if (expanded) $app.trigger('outputExpanded');
     self.updateEditorSize?.();
   };
@@ -48,6 +49,26 @@ window.PPG = (function (self) {
   $app.on('resultToolsChanged', updateOutputLayout);
   outputToggle.addEventListener('click', function() {
     self.setOutputExpanded(!outputExpanded);
+  });
+  output.addEventListener('keydown', function(event) {
+    if (!fullResults || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      self.setOutputExpanded(false);
+      outputToggle.focus();
+    } else if (event.key === 'Tab') {
+      var controls = Array.from(output.querySelectorAll('button, input, summary, [tabindex="0"]'))
+        .filter(control => control.tabIndex >= 0 && !control.disabled && control.getClientRects().length);
+      var first = controls[0];
+      var last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   });
 
   compilerMenuBreakpoint.addEventListener('change', function(event) {
@@ -91,6 +112,7 @@ window.PPG = (function (self) {
       sidebar.removeAttribute('role');
       sidebar.removeAttribute('aria-modal');
       if (restoreFocus && !desktop.matches) sidebarTrigger.focus();
+      updateOutputLayout();
     }
   }
 
@@ -177,7 +199,8 @@ window.PPG = (function (self) {
     var available = workspace.clientHeight;
     var overlay = available < preferredMinimum + editorReserve;
     var max = Math.max(0, available - (overlay ? 0 : editorReserve));
-    return {min: Math.min(preferredMinimum, max), max: max, overlay: overlay};
+    var full = overlay && available < preferredMinimum - 36;
+    return {min: Math.min(preferredMinimum, max), max: max, overlay: overlay, full: full};
   }
 
   function updateOutputLayout() {
@@ -185,6 +208,11 @@ window.PPG = (function (self) {
     var side = isSideDocked();
     workspace.classList.toggle('output-docked-right', side);
     output.classList.toggle('output-overlay', limits.overlay);
+    updateFullResults(outputExpanded && !!limits.full && !$app.hasClass('sidebar-open'));
+    separator.hidden = !outputExpanded || fullResults;
+    var toggleLabel = fullResults ? 'Back to editor' : outputExpanded ? 'Collapse output' : 'Expand output';
+    outputToggle.setAttribute('aria-label', toggleLabel);
+    outputToggle.title = toggleLabel;
     if (side && outputExpanded) {
       var width = expandedOutputWidth || Math.round(workspace.clientWidth * 0.42);
       output.style.width = Math.max(limits.min, Math.min(width, limits.max)) + 'px';
@@ -198,6 +226,23 @@ window.PPG = (function (self) {
     separator.setAttribute('aria-valuemin', limits.min);
     separator.setAttribute('aria-valuemax', limits.max);
     separator.setAttribute('aria-valuenow', Math.round(outputSize()));
+  }
+
+  function updateFullResults(active) {
+    if (active === fullResults) return;
+    fullResults = active;
+    output.classList.toggle('output-fullscreen', active);
+    fullResultsBackground.forEach(function(element) { element.inert = active; });
+    if (active) {
+      output.setAttribute('role', 'dialog');
+      output.setAttribute('aria-label', 'Results');
+      output.setAttribute('aria-modal', 'true');
+      if (!output.contains(document.activeElement)) outputToggle.focus();
+    } else {
+      output.removeAttribute('role');
+      output.removeAttribute('aria-label');
+      output.removeAttribute('aria-modal');
+    }
   }
 
   function outputSize() {

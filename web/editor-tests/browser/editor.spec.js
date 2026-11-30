@@ -608,3 +608,116 @@ test('copying Macros uses the source displayed at the current step', async ({pag
   await expect(page.locator('#copy-result-status')).toHaveText('Result copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toBe(source);
 });
+
+test('Macros uses a full-height Results view when the workspace is too short', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 230});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Compiler outputs'}).click();
+  await page.getByRole('button', {name: 'Show macro expansions'}).click();
+  await expect(page.getByRole('tab', {name: 'Macros'})).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', {name: 'Expand output'}).click();
+  const results = page.getByRole('dialog', {name: 'Results'});
+  await expect(results).toHaveAttribute('aria-modal', 'true');
+  const listing = page.locator('#panel-macros .scroller');
+  expect((await listing.boundingBox()).height).toBeGreaterThanOrEqual(70);
+  await expect(page.getByRole('button', {name: 'Next macro step'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Back to editor'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Expand output'})).toBeFocused();
+  await expect(page.getByRole('textbox', {name: 'Pawn source code'})).toBeVisible();
+});
+
+test('Find keeps its match on refocus and tab changes while a late compile stays in the background', async ({page}) => {
+  await page.addInitScript(() => {
+    const Worker = window.Worker;
+    window.Worker = function(url, options) {
+      const worker = new Worker(url, options);
+      if (url === '/js/pawn-compiler-worker.js') {
+        const post = worker.postMessage.bind(worker);
+        worker.postMessage = data => {
+          if (data.mode === 1) window.releaseListing = () => post(data);
+          else post(data);
+        };
+      }
+      return worker;
+    };
+  });
+  await page.goto('/');
+  await page.locator('#run').click();
+  await expect(page.locator('#compile-status')).toHaveText('Done');
+  await page.locator('#compile-lst').click();
+  await page.getByRole('button', {name: 'Find', exact: true}).click();
+  const query = page.getByRole('searchbox', {name: 'Find in result'});
+  await query.fill('items');
+  await query.press('Enter');
+  const count = page.locator('#result-match-count');
+  await expect(count).toHaveText('2 / 5');
+  await page.evaluate(() => window.releaseListing());
+  const listingTab = page.getByRole('tab', {name: 'LST'});
+  await expect(listingTab).toHaveAttribute('aria-description', 'New result');
+  const outputTab = page.getByRole('tab', {name: 'Output'});
+  await expect(outputTab).toHaveAttribute('aria-selected', 'true');
+  await expect(query).toBeFocused();
+  await query.press('Control+f');
+  await expect(count).toHaveText('2 / 5');
+
+  await listingTab.click();
+  await page.getByRole('button', {name: 'Find', exact: true}).click();
+  await expect(query).toHaveValue('');
+  await query.fill('ITEMS[5]');
+  await expect(count).toHaveText('1 / 1');
+  await outputTab.click();
+  await expect(query).toHaveValue('items');
+  await expect(count).toHaveText('2 / 5');
+  await listingTab.click();
+  await expect(query).toHaveValue('ITEMS[5]');
+});
+
+test('Ctrl+F on the collapsed right rail opens Find and keeps the current match', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Dock output right'}).click();
+  await page.locator('#run').click();
+  await expect(page.locator('#compile-status')).toHaveText('Done');
+  await page.getByRole('button', {name: 'Find', exact: true}).click();
+  const query = page.getByRole('searchbox', {name: 'Find in result'});
+  await query.fill('items');
+  await query.press('Enter');
+  await page.getByRole('button', {name: 'Collapse output'}).click();
+  await page.keyboard.press('Control+f');
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue('items');
+  await expect(page.locator('#result-match-count')).toHaveText('2 / 5');
+});
+
+test('the document picker filters and switches files while the desktop sidebar is hidden', async ({page}) => {
+  await page.addInitScript(() => {
+    if (localStorage.ppgDocuments) return;
+    localStorage.ppgDocuments = JSON.stringify(Array.from({length: 40}, (_, index) => ({
+      uid: index + 1, name: 'Document ' + (index + 1), value: 'main() { /* ' + (index + 1) + ' */ }'
+    })));
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Toggle sidebar'}).click();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  const trigger = page.getByRole('button', {name: 'Switch document'});
+  await trigger.click();
+  const filter = page.getByRole('searchbox', {name: 'Filter documents'});
+  await expect(filter).toBeFocused();
+  await filter.fill('missing');
+  await expect(page.getByText('No matching documents.')).toBeVisible();
+  await filter.fill('document 3');
+  await filter.press('ArrowDown');
+  await expect(page.getByRole('button', {name: 'Document 3', exact: true})).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', {name: 'Document 30', exact: true})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#active-document-name')).toHaveText('Document 30');
+  await expect(page.getByRole('textbox', {name: 'Pawn source code'})).toBeFocused();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await trigger.click();
+  await expect(filter).toBeFocused();
+  await filter.press('Escape');
+  await expect(trigger).toBeFocused();
+});
