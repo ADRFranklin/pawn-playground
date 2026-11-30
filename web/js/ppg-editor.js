@@ -23,10 +23,16 @@ window.PPG = (function (self) {
 
   var lintErrors = [];
   var keyMap = localStorage.keyMap || 'default';
-  $('.keymap-current').text(keyMap);
-  $('.select-keymap .dropdown-item').each(function() {
-    $(this).toggleClass('active', $(this).data('keymap') === keyMap);
-  });
+  const keymapOptions = $('.select-keymap [data-keymap]');
+
+  function updateKeymapOptions() {
+    keymapOptions.each(function() {
+      const selected = this.dataset.keymap === keyMap;
+      $(this).toggleClass('active', selected).attr('aria-current', selected ? 'true' : null);
+    });
+  }
+
+  updateKeymapOptions();
 
   const keymapConfig = new Compartment();
   const wrapConfig = new Compartment();
@@ -548,15 +554,12 @@ window.PPG = (function (self) {
   }
 
   // Bootstrap 5 uses .dropdown-item, still selectable the same way
-  $(document).on('click', '.select-keymap .dropdown-item', function(e) {
-    keyMap = $(this).data('keymap');
+  keymapOptions.on('click', function() {
+    keyMap = this.dataset.keymap;
     view.dispatch({effects: keymapConfig.reconfigure(selectedKeymap())});
     localStorage.keyMap = keyMap;
-    $('.keymap-current').text(keyMap);
-    // Mark active
-    $('.select-keymap .dropdown-item').removeClass('active');
-    $(this).addClass('active');
-    e.preventDefault();
+    updateKeymapOptions();
+    document.getElementById('editor-settings').focus();
   });
 
   function showDocumentActions(uid, focusAction) {
@@ -632,6 +635,7 @@ window.PPG = (function (self) {
     localStorage.ppgWrapLines = String(wrapLines);
     wrapButton.setAttribute('aria-pressed', wrapLines);
     view.dispatch({effects: wrapConfig.reconfigure(wrappingExtension())});
+    document.getElementById('editor-settings').focus();
   });
 
   $documentList.on('click', 'a', function(e) {

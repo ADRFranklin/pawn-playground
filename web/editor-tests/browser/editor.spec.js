@@ -38,9 +38,9 @@ test('CM6 editing, diagnostics, folding, keymaps, compilation, and output panels
   await expect(page.locator('.cm-foldPlaceholder')).toHaveCount(0);
 
   for (const keymap of ['vscode', 'sublime', 'emacs', 'vim', 'default']) {
-    await page.locator('.toolbar-right .dropdown-toggle').click();
+    await page.getByRole('button', {name: 'Editor settings'}).click();
     await page.locator(`[data-keymap="${keymap}"]`).click();
-    await expect(page.locator('.keymap-current')).toHaveText(keymap);
+    await expect(page.locator(`[data-keymap="${keymap}"]`)).toHaveAttribute('aria-current', 'true');
     await page.locator('.cm-content').click();
     await page.keyboard.press('Alt+Shift+C');
     await expect(page.locator('#compile-status')).toHaveText('OK', {timeout: 20000});
@@ -132,7 +132,7 @@ test('workspace navigation, mobile documents, and output resizing stay usable', 
   await install.evaluate(button => { button.hidden = false; });
   await expect(install).toBeInViewport({ratio: 1});
   await expect(page.locator('#run')).toBeInViewport({ratio: 1});
-  await expect(page.getByRole('button', {name: 'Editor keymap'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Editor settings'})).toBeInViewport({ratio: 1});
   const compilerMenu = page.getByRole('button', {name: 'Compiler outputs'});
   await expect(compilerMenu).toBeInViewport({ratio: 1});
   const macroAction = page.getByRole('button', {name: 'Show macro expansions'});
@@ -447,7 +447,7 @@ test('the desktop Documents toggle recovers editor width and remembers its state
   await expect(page.getByRole('link', {name: 'New document'})).toBeVisible();
   await page.setViewportSize({width: 768, height: 820});
   await page.locator('#install-app').evaluate(button => { button.hidden = false; });
-  await expect(page.getByRole('button', {name: 'Editor keymap'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Editor settings'})).toBeInViewport({ratio: 1});
   await expect(page.getByRole('button', {name: 'Compiler outputs'})).toBeInViewport({ratio: 1});
 });
 
@@ -505,9 +505,11 @@ test('line wrap is remembered and applied when switching documents', async ({pag
   const scroller = page.locator('.cm-scroller');
   const wraps = () => scroller.evaluate(element => element.scrollWidth <= element.clientWidth);
   await expect.poll(wraps).toBe(false);
+  const settings = page.getByRole('button', {name: 'Editor settings'});
+  await settings.click();
   const wrapButton = page.getByRole('button', {name: 'Wrap lines'});
   await wrapButton.click();
-  await expect(wrapButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#wrap-lines')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(wraps).toBe(true);
   await page.getByRole('button', {name: 'Toggle sidebar'}).click();
   await page.getByRole('link', {name: 'New document'}).click();
@@ -515,6 +517,7 @@ test('line wrap is remembered and applied when switching documents', async ({pag
   await page.locator('#new-doc-confirm').click();
   await expect.poll(wraps).toBe(true);
   await page.reload();
+  await settings.click();
   await expect(wrapButton).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(wraps).toBe(true);
 });
@@ -720,4 +723,58 @@ test('the document picker filters and switches files while the desktop sidebar i
   await expect(filter).toBeFocused();
   await filter.press('Escape');
   await expect(trigger).toBeFocused();
+});
+
+test('the topbar fits with Install visible and preserves keyboard focus across layouts', async ({page}) => {
+  await page.setViewportSize({width: 1199, height: 800});
+  await page.goto('/');
+  const navbar = page.locator('.app-navbar');
+  const run = page.getByRole('button', {name: 'Run', exact: true});
+  await page.locator('#install-app').evaluate(button => { button.hidden = false; });
+  const install = page.getByRole('button', {name: 'Install Pawn Playground'});
+  const stacked = await page.locator('.editor').boundingBox();
+  expect((await run.boundingBox()).y).toBeGreaterThan((await navbar.boundingBox()).height);
+  await run.focus();
+  await page.setViewportSize({width: 1200, height: 800});
+  await expect(navbar.getByRole('button', {name: 'Run', exact: true})).toBeFocused();
+  expect((await page.locator('.editor').boundingBox()).height - stacked.height).toBeGreaterThanOrEqual(40);
+  await expect(install).toBeInViewport({ratio: 1});
+  const service = page.getByRole('button', {name: 'open.mp'});
+  expect((await install.boundingBox()).x + (await install.boundingBox()).width).toBeLessThan((await service.boundingBox()).x);
+  await page.setViewportSize({width: 375, height: 844});
+  await expect(run).toBeFocused();
+  await expect(install).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Share code via link'})).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.getByRole('button', {name: 'Compiler outputs'})).toHaveText('Outputs');
+});
+
+test('Shortcuts keeps key combinations together on desktop and scrolls on short phones', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/');
+  const trigger = page.getByRole('button', {name: 'Shortcuts'});
+  await trigger.click();
+  const menu = page.locator('.shortcut-list');
+  await expect(menu).toHaveCSS('width', '400px');
+  const rows = await menu.locator('dt, dd').evaluateAll(list => list.map(row => row.getBoundingClientRect().height));
+  expect(new Set(rows).size).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await page.setViewportSize({width: 320, height: 230});
+  await trigger.click();
+  await expect(menu).toBeInViewport({ratio: 1});
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  expect(await menu.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByText('Find in results')).toBeInViewport({ratio: 0.98});
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name: 'Editor settings'}).click();
+  const settings = page.locator('.editor-settings .dropdown-menu');
+  await expect(settings).toBeInViewport({ratio: 1});
+  const sublime = settings.getByRole('button', {name: 'Sublime'});
+  await sublime.scrollIntoViewIfNeeded();
+  await sublime.click();
+  await expect(page.getByRole('button', {name: 'Editor settings'})).toBeFocused();
 });

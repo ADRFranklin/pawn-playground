@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=16">
+  <link rel="stylesheet" href="/css/ppg.css?v=17">
 </head>
 
 <body>
@@ -49,7 +49,7 @@
       <div class="toolbar-compiler dropdown">
         <button class="btn btn-sm toolbar-btn compiler-menu-toggle" id="compiler-menu" type="button"
           data-bs-toggle="dropdown" aria-label="Compiler outputs" aria-expanded="false">
-          <i class="bi bi-three-dots" aria-hidden="true"></i>
+          <i class="bi bi-three-dots" aria-hidden="true"></i><span class="btn-label"> Outputs</span>
         </button>
         <div class="dropdown-menu" aria-labelledby="compiler-menu">
           <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-lst" aria-label="Generate LST output" title="Generate LST output (Alt+Shift+L)">
@@ -70,23 +70,6 @@
         <button class="btn btn-sm toolbar-btn" id="share-btn" aria-label="Share code via link" title="Share code via link">
           <i class="bi bi-link-45deg" aria-hidden="true"></i><span class="btn-label"> Share</span>
         </button>
-        <span class="toolbar-divider"></span>
-        <div class="dropdown">
-          <button type="button" class="btn btn-sm toolbar-btn dropdown-toggle" data-bs-toggle="dropdown"
-            aria-label="Editor keymap" aria-expanded="false">
-            <i class="bi bi-keyboard" aria-hidden="true"></i><span class="btn-label keymap-current"></span>
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end select-keymap">
-            <li><a class="dropdown-item" href="#" data-keymap="default">Default</a></li>
-            <li>
-              <hr class="dropdown-divider">
-            </li>
-            <li><a class="dropdown-item" href="#" data-keymap="vscode">VS Code</a></li>
-            <li><a class="dropdown-item" href="#" data-keymap="vim">Vim</a></li>
-            <li><a class="dropdown-item" href="#" data-keymap="emacs">Emacs</a></li>
-            <li><a class="dropdown-item" href="#" data-keymap="sublime">Sublime</a></li>
-          </ul>
-        </div>
       </div>
     </div>
 
@@ -113,6 +96,24 @@
               aria-haspopup="dialog" title="Switch document">
               <i class="bi bi-search" aria-hidden="true"></i><span> Switch document</span>
             </button>
+            <div class="dropdown editor-settings">
+              <button id="editor-settings" class="source-control" type="button" data-bs-toggle="dropdown"
+                aria-label="Editor settings" title="Editor settings" aria-expanded="false">
+                <i class="bi bi-gear" aria-hidden="true"></i><span> Settings</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end select-keymap" aria-labelledby="editor-settings">
+                <button class="dropdown-item" id="wrap-lines" type="button" aria-pressed="false">
+                  <span>Wrap lines</span><i class="bi bi-check2" aria-hidden="true"></i>
+                </button>
+                <hr class="dropdown-divider">
+                <div class="dropdown-header">Keymap</div>
+                <button class="dropdown-item" type="button" data-keymap="default">Default</button>
+                <button class="dropdown-item" type="button" data-keymap="vscode">VS Code</button>
+                <button class="dropdown-item" type="button" data-keymap="vim">Vim</button>
+                <button class="dropdown-item" type="button" data-keymap="emacs">Emacs</button>
+                <button class="dropdown-item" type="button" data-keymap="sublime">Sublime</button>
+              </div>
+            </div>
             <button id="save-preview" class="source-control" type="button" hidden>Save as document</button>
             <button id="return-diagnostic" class="source-control" type="button" hidden>Back to diagnostic</button>
           </div>
@@ -232,17 +233,19 @@
     <div class="status-bar">
       <span class="document-sync-toast" id="document-sync-status" role="status"></span>
       <span class="compile-status" id="compile-status" role="status"></span>
-      <div class="status-actions">
-        <button class="shortcut-toggle" id="wrap-lines" type="button" aria-pressed="false">Wrap lines</button>
-        <div class="dropdown dropup">
-          <button class="shortcut-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
-            aria-expanded="false">Shortcuts</button>
-          <dl class="dropdown-menu dropdown-menu-end shortcut-list">
-            <dt>Run</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
-            <dt>Compile</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></dd>
-            <dt>Generate LST</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></dd>
-            <dt>Generate ASM</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></dd>
-            <dt>Show macro expansions</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd></dd>
+      <div class="dropdown dropup">
+        <button class="shortcut-toggle dropdown-toggle" id="shortcuts-toggle" type="button" data-bs-toggle="dropdown"
+          aria-controls="keyboard-shortcuts" aria-expanded="false">Shortcuts</button>
+        <div class="dropdown-menu dropdown-menu-end shortcut-list" id="keyboard-shortcuts"
+          aria-labelledby="keyboard-shortcuts-title" tabindex="0">
+          <h2 id="keyboard-shortcuts-title">Keyboard shortcuts</h2>
+          <dl>
+            <dt>Run</dt><dd><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></dd>
+            <dt>Compile</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>C</kbd></dd>
+            <dt>Generate LST</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>L</kbd></dd>
+            <dt>Generate ASM</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>A</kbd></dd>
+            <dt>Show macro expansions</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>M</kbd></dd>
+            <dt>Find in results</dt><dd><kbd>Ctrl</kbd><span>or</span><kbd>Cmd</kbd><span>+</span><kbd>F</kbd></dd>
           </dl>
         </div>
       </div>
@@ -313,7 +316,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=8"></script>
+  <script src="/js/ppg-editor.bundle.js?v=9"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

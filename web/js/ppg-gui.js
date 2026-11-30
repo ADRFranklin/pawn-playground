@@ -2,6 +2,33 @@
 
 window.PPG = (function (self) {
   var $app = $('.app');
+  var navbar = $app.children('.app-navbar')[0];
+  var toolbar = $app.children('.toolbar')[0];
+  var combinedTopbar = window.matchMedia('(min-width: 1200px)');
+
+  function placeToolbar() {
+    var focused = toolbar.contains(document.activeElement) ? document.activeElement : null;
+    if (combinedTopbar.matches) navbar.insertBefore(toolbar, navbar.querySelector('nav'));
+    else navbar.after(toolbar);
+    $app.toggleClass('combined-topbar', combinedTopbar.matches);
+    if (focused) focused.focus({preventScroll: true});
+    self.updateEditorSize?.();
+  }
+
+  placeToolbar();
+  combinedTopbar.addEventListener('change', placeToolbar);
+
+  var shortcuts = document.getElementById('keyboard-shortcuts');
+  document.getElementById('shortcuts-toggle').addEventListener('shown.bs.dropdown', function() {
+    shortcuts.focus({preventScroll: true});
+  });
+  window.addEventListener('keydown', function(event) {
+    if (event.target !== shortcuts || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    shortcuts.scrollTop += event.key === 'ArrowDown' ? 32 : -32;
+  }, true);
+
   var output = $app.find('.main > .output')[0];
   var separator = output.querySelector('.separator');
   var outputBody = output.querySelector('.output-body');
@@ -19,7 +46,7 @@ window.PPG = (function (self) {
   var outputExpanded;
   var fullResults = false;
   var fullResultsBackground = [
-    ...$app.children('.app-navbar, .toolbar, .sidebar, .status-bar').toArray(),
+    navbar, toolbar, ...$app.children('.sidebar, .status-bar').toArray(),
     workspace.querySelector('.source-pane')
   ];
 
@@ -83,7 +110,7 @@ window.PPG = (function (self) {
   var sidebarClose = sidebar.querySelector('.sidebar-close');
   var documentToggle = document.getElementById('active-document-toggle');
   var sidebarTrigger = sidebarToggle;
-  var drawerBackground = $app.children('.app-navbar, .toolbar, .main, .status-bar').toArray();
+  var drawerBackground = [navbar, toolbar, ...$app.children('.main, .status-bar').toArray()];
   var sidebarOpen = false;
   var desktopSidebarVisible = localStorage.ppgDocumentsVisible !== 'false';
 
