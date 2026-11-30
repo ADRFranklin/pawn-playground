@@ -12,7 +12,7 @@ window.PPG = (function (self) {
   var expandedOutputWidth = Number(localStorage.outputWidth);
   var workspace = output.parentElement;
   var compilerMenu = document.getElementById('compiler-menu');
-  var compilerMenuBreakpoint = window.matchMedia('(min-width: 741px)');
+  var compilerMenuBreakpoint = window.matchMedia('(min-width: 821px)');
   var collapseRevision = 0;
   var desktop = window.matchMedia('(min-width: 768px)');
   var expandedOutputHeight = Number(localStorage.outputHeight) || Math.round(window.innerHeight * 0.24);
@@ -64,13 +64,23 @@ window.PPG = (function (self) {
   var sidebarTrigger = sidebarToggle;
   var drawerBackground = $app.children('.app-navbar, .toolbar, .main, .status-bar').toArray();
   var sidebarOpen = false;
+  var desktopSidebarVisible = localStorage.ppgDocumentsVisible !== 'false';
+
+  function updateSidebarLayout() {
+    var shown = desktop.matches ? desktopSidebarVisible : sidebarOpen;
+    $app.toggleClass('documents-hidden', desktop.matches && !shown);
+    sidebar.hidden = desktop.matches && !shown;
+    sidebarToggle.setAttribute('aria-expanded', shown);
+    sidebarToggle.title = shown ? 'Hide documents' : 'Show documents';
+    documentToggle.setAttribute('aria-expanded', sidebarOpen);
+    self.updateEditorSize?.();
+  }
 
   function setSidebarOpen(open, restoreFocus) {
     if (sidebarOpen === open) return;
     sidebarOpen = open;
     $app.toggleClass('sidebar-open', open);
-    sidebarToggle.setAttribute('aria-expanded', open);
-    documentToggle.setAttribute('aria-expanded', open);
+    updateSidebarLayout();
     drawerBackground.forEach(function(element) { element.inert = open; });
     sidebarClose.hidden = !open;
     if (open) {
@@ -86,7 +96,13 @@ window.PPG = (function (self) {
 
   $(sidebarToggle).add(documentToggle).on('click', function() {
     sidebarTrigger = this;
-    setSidebarOpen(true);
+    if (desktop.matches) {
+      desktopSidebarVisible = !desktopSidebarVisible;
+      localStorage.ppgDocumentsVisible = String(desktopSidebarVisible);
+      updateSidebarLayout();
+    } else {
+      setSidebarOpen(true);
+    }
   });
   $(sidebarClose).add('#sidebar-overlay').on('click', function() { setSidebarOpen(false, true); });
   sidebar.addEventListener('keydown', function(event) {
@@ -115,7 +131,13 @@ window.PPG = (function (self) {
   }).on('hidden.bs.modal', function() {
     if (!desktop.matches && document.activeElement === document.body) sidebarTrigger.focus();
   });
-  desktop.addEventListener('change', function() { setSidebarOpen(false); });
+  desktop.addEventListener('change', function() {
+    var sidebarHadFocus = sidebar.contains(document.activeElement);
+    setSidebarOpen(false);
+    updateSidebarLayout();
+    if (sidebarHadFocus && (!desktop.matches || !desktopSidebarVisible)) sidebarToggle.focus();
+  });
+  updateSidebarLayout();
 
   var drag = null;
 
@@ -159,7 +181,7 @@ window.PPG = (function (self) {
   function updateOutputLayout() {
     var limits = outputLimits();
     var side = isSideDocked();
-    workspace.classList.toggle('output-docked-right', side && outputExpanded);
+    workspace.classList.toggle('output-docked-right', side);
     output.classList.toggle('output-overlay', limits.overlay);
     if (side && outputExpanded) {
       var width = expandedOutputWidth || Math.round(workspace.clientWidth * 0.42);

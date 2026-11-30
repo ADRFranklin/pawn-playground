@@ -65,7 +65,7 @@ test('CM5 saves import; document edits, selections, and undo survive switching a
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' // saved');
   await page.waitForFunction(() => JSON.parse(localStorage.ppgDocuments)[0].state.doc === window.PPG.getCurrentCode());
-  await page.locator('.document-list .new-doc').click();
+  await page.locator('.sidebar .new-doc').click();
   await page.locator('#new-doc-name').fill('second');
   await page.locator('#new-doc-confirm').click();
   await expect(page.locator('.document-list .active .doc-item-name')).toHaveText('second');
@@ -422,4 +422,99 @@ test('the document header opens the mobile drawer and output can dock right on w
   await expect(pane).toHaveCSS('width', `${output.width + 24}px`);
   await page.getByRole('button', {name: 'Dock output below'}).click();
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
+});
+
+test('the desktop Documents toggle recovers editor width and remembers its state', async ({page}) => {
+  await page.setViewportSize({width: 1100, height: 780});
+  await page.goto('/');
+  const toggle = page.getByRole('button', {name: 'Toggle sidebar'});
+  const editor = page.locator('.editor');
+  const initial = await editor.boundingBox();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.sidebar')).toBeHidden();
+  expect((await editor.boundingBox()).width - initial.width).toBeGreaterThan(180);
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({width: 390, height: 844});
+  await toggle.click();
+  await expect(page.getByRole('dialog', {name: 'Documents'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width: 1100, height: 780});
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(page.getByRole('link', {name: 'New document'})).toBeVisible();
+  await page.setViewportSize({width: 768, height: 820});
+  await page.locator('#install-app').evaluate(button => { button.hidden = false; });
+  await expect(page.getByRole('button', {name: 'Editor keymap'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Compiler outputs'})).toBeInViewport({ratio: 1});
+});
+
+test('drawer actions stay visible and a remote save preserves document row focus', async ({page, context}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.addInitScript(() => {
+    if (localStorage.ppgDocuments) return;
+    localStorage.ppgDocuments = JSON.stringify(Array.from({length: 40}, (_, index) => ({
+      name: 'Document ' + (index + 1), uid: index + 1, value: 'main() {}'
+    })));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => localStorage.ppgEditorVersion === '6');
+  const other = await context.newPage();
+  await other.goto('/');
+  await page.getByRole('button', {name: 'Toggle sidebar'}).click();
+  const last = page.locator('.document-list [data-doc-id="40"]');
+  await last.scrollIntoViewIfNeeded();
+  await last.focus();
+  await expect(last).toBeInViewport();
+  await expect(page.getByRole('button', {name: 'Close documents'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('link', {name: 'New document'})).toBeInViewport({ratio: 1});
+
+  await other.evaluate(() => window.PPG.setCurrentCode('main() { /* sync focus */ }'));
+  await page.waitForFunction(() => window.PPG.getCurrentCode().includes('sync focus'));
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await page.getByRole('link', {name: 'New document'}).click();
+  await expect(page.locator('#new-doc-modal')).toBeVisible();
+  await other.close();
+});
+
+test('right-docked output collapses to a rail without losing resize preference', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Dock output right'}).click();
+  const pane = page.locator('.output');
+  const initial = await pane.boundingBox();
+  const editor = page.locator('.editor');
+  const initialEditor = await editor.boundingBox();
+  await page.getByRole('button', {name: 'Collapse output'}).click();
+  const rail = await pane.boundingBox();
+  expect(rail.width).toBe(36);
+  expect(rail.x + rail.width).toBe(initial.x + initial.width);
+  expect(rail.height).toBe(initial.height);
+  expect((await editor.boundingBox()).height).toBe(initialEditor.height);
+  await expect(page.getByRole('button', {name: 'Expand output'})).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(pane).toHaveCSS('width', `${initial.width}px`);
+});
+
+test('line wrap is remembered and applied when switching documents', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  const scroller = page.locator('.cm-scroller');
+  const wraps = () => scroller.evaluate(element => element.scrollWidth <= element.clientWidth);
+  await expect.poll(wraps).toBe(false);
+  const wrapButton = page.getByRole('button', {name: 'Wrap lines'});
+  await wrapButton.click();
+  await expect(wrapButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(wraps).toBe(true);
+  await page.getByRole('button', {name: 'Toggle sidebar'}).click();
+  await page.getByRole('link', {name: 'New document'}).click();
+  await page.locator('#new-doc-name').fill('wrap test');
+  await page.locator('#new-doc-confirm').click();
+  await expect.poll(wraps).toBe(true);
+  await page.reload();
+  await expect(wrapButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(wraps).toBe(true);
 });

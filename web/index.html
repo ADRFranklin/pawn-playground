@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=13">
+  <link rel="stylesheet" href="/css/ppg.css?v=14">
 </head>
 
 <body>
@@ -35,7 +35,7 @@
     </header>
     <div class="toolbar">
       <div class="toolbar-left">
-        <button class="btn btn-sm toolbar-btn toolbar-btn-menu" id="sidebar-toggle" title="Toggle sidebar"
+        <button class="btn btn-sm toolbar-btn" id="sidebar-toggle" title="Toggle sidebar"
           aria-label="Toggle sidebar" aria-controls="documents-sidebar" aria-expanded="false">
           <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
         </button>
@@ -94,8 +94,11 @@
     <aside class="sidebar" id="documents-sidebar" aria-labelledby="documents-title">
       <div class="sidebar-heading">
         <div class="sidebar-section-label" id="documents-title">Documents</div>
-        <button class="btn-close sidebar-close" type="button" hidden aria-label="Close documents"></button>
+        <button class="source-control sidebar-close" type="button" hidden aria-label="Close documents">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
       </div>
+      <a class="list-group-item new-doc" href="#">New document</a>
       <div class="document-list"></div>
     </aside>
 
@@ -141,6 +144,7 @@
             <button class="output-tab output-toggle" type="button" aria-controls="compiler-results" aria-expanded="true"
               aria-label="Collapse output" title="Collapse output">
               <i class="bi bi-chevron-down" aria-hidden="true"></i>
+              <span class="output-rail-label" aria-hidden="true">Output</span>
             </button>
           </div>
         </div>
@@ -201,16 +205,19 @@
     <div class="status-bar">
       <span class="document-sync-toast" id="document-sync-status" role="status"></span>
       <span class="compile-status" id="compile-status" role="status"></span>
-      <div class="dropdown dropup">
-        <button class="shortcut-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
-          aria-expanded="false">Shortcuts</button>
-        <dl class="dropdown-menu dropdown-menu-end shortcut-list">
-          <dt>Run</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
-          <dt>Compile</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></dd>
-          <dt>Generate LST</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></dd>
-          <dt>Generate ASM</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></dd>
-          <dt>Show macro expansions</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd></dd>
-        </dl>
+      <div class="status-actions">
+        <button class="shortcut-toggle" id="wrap-lines" type="button" aria-pressed="false">Wrap lines</button>
+        <div class="dropdown dropup">
+          <button class="shortcut-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            aria-expanded="false">Shortcuts</button>
+          <dl class="dropdown-menu dropdown-menu-end shortcut-list">
+            <dt>Run</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
+            <dt>Compile</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></dd>
+            <dt>Generate LST</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></dd>
+            <dt>Generate ASM</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></dd>
+            <dt>Show macro expansions</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd></dd>
+          </dl>
+        </div>
       </div>
     </div>
   </div>
@@ -262,7 +269,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=5"></script>
+  <script src="/js/ppg-editor.bundle.js?v=6"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

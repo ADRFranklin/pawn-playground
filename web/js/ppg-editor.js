@@ -29,6 +29,14 @@ window.PPG = (function (self) {
   });
 
   const keymapConfig = new Compartment();
+  const wrapConfig = new Compartment();
+  let wrapLines = localStorage.ppgWrapLines === 'true';
+  const wrapButton = document.getElementById('wrap-lines');
+  wrapButton.setAttribute('aria-pressed', wrapLines);
+
+  function wrappingExtension() {
+    return wrapLines ? EditorView.lineWrapping : [];
+  }
   let view;
 
   const shortcuts = [
@@ -64,7 +72,7 @@ window.PPG = (function (self) {
       highlightActiveLine(), highlightSelectionMatches(), bracketMatching(),
       indentOnInput(), closeBrackets(), foldGutter({openText: '−', closedText: '+'}), lintGutter(),
       autocompletion(), pawnLanguage.data.of({autocomplete: completeFromList(pawnCompletions)}),
-      Prec.highest(keymap.of(shortcuts)), keymapConfig.of(selectedKeymap()),
+      Prec.highest(keymap.of(shortcuts)), keymapConfig.of(selectedKeymap()), wrapConfig.of(wrappingExtension()),
       EditorView.updateListener.of(update => {
         if (!docs?.[activeDoc]?.uid) return;
         docs[activeDoc].state = update.state;
@@ -260,7 +268,7 @@ window.PPG = (function (self) {
 
     activeDoc = doc;
     view.setState(docs[doc].state);
-    view.dispatch({effects: keymapConfig.reconfigure(selectedKeymap())});
+    view.dispatch({effects: [keymapConfig.reconfigure(selectedKeymap()), wrapConfig.reconfigure(wrappingExtension())]});
     view.scrollDOM.scrollTop = docs[doc].scrollTop || 0;
     view.scrollDOM.scrollLeft = docs[doc].scrollLeft || 0;
     lintErrors = docs[doc].errors || [];
@@ -273,25 +281,32 @@ window.PPG = (function (self) {
     var current = docs[activeDoc];
     $('#active-document-name, #active-document-toggle').text(current.name).attr('title', current.name);
     $('#save-preview').prop('hidden', !current.preview);
+    var focusedRow = document.activeElement.closest('.document-list a');
+    var focusedId = focusedRow?.dataset.docId;
+    var focusedDelete = document.activeElement.matches('.doc-delete-btn');
+    var scrollTop = $documentList[0].scrollTop;
+    var focusTarget;
     $documentList.empty();
-    docs.forEach(function(doc, idx) {
+    docs.slice(1).forEach(function(doc, offset) {
+      var idx = offset + 1;
       var $item = $('<a class="list-group-item" href="#"/>')
         .toggleClass('active', idx === activeDoc)
         .attr('aria-current', idx === activeDoc ? 'true' : null)
-        .toggleClass('new-doc', idx === 0)
+        .attr('data-doc-id', doc.uid)
         .data('doc-idx', idx);
       $('<span class="doc-item-name"/>').text(doc.name).appendTo($item);
-      if (idx !== 0) {
-        var $delBtn = $('<span class="doc-delete-btn" role="button" tabindex="0" title="Delete document" aria-label="Delete document"/>')
-          .html('<i class="bi bi-x"></i>')
-          .data('doc-idx', idx)
-          .appendTo($item);
-        $item
-          .on('mouseenter', function() { $delBtn.css({ opacity: '0.6', 'pointer-events': 'auto' }); })
-          .on('mouseleave', function() { $delBtn.css({ opacity: '',    'pointer-events': ''     }); });
-      }
+      var $delBtn = $('<span class="doc-delete-btn" role="button" tabindex="0" title="Delete document" aria-label="Delete document"/>')
+        .html('<i class="bi bi-x"></i>')
+        .data('doc-idx', idx)
+        .appendTo($item);
+      $item
+        .on('mouseenter', function() { $delBtn.css({ opacity: '0.6', 'pointer-events': 'auto' }); })
+        .on('mouseleave', function() { $delBtn.css({ opacity: '', 'pointer-events': '' }); });
       $documentList.append($item);
+      if (String(doc.uid) === focusedId) focusTarget = focusedDelete ? $delBtn[0] : $item[0];
     });
+    $documentList[0].scrollTop = scrollTop;
+    if (focusedId) (focusTarget || document.querySelector('.new-doc')).focus({preventScroll: true});
   }
 
   function readRevision() {
@@ -468,11 +483,23 @@ window.PPG = (function (self) {
     return false;
   });
 
+  $('.new-doc').on('click', function(event) {
+    event.preventDefault();
+    setActiveDocument(0);
+  });
+
+  wrapButton.addEventListener('click', function() {
+    wrapLines = !wrapLines;
+    localStorage.ppgWrapLines = String(wrapLines);
+    wrapButton.setAttribute('aria-pressed', wrapLines);
+    view.dispatch({effects: wrapConfig.reconfigure(wrappingExtension())});
+  });
+
   $documentList.on('click', 'a', function(e) {
     e.preventDefault();
     setActiveDocument($(this).data('doc-idx'));
     saveDocuments();
-    if ($(this).data('doc-idx') !== 0) view.focus();
+    view.focus();
     return false;
   });
 
