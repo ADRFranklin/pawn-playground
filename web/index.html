@@ -12,105 +12,184 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=8">
+  <link rel="stylesheet" href="/css/ppg.css?v=12">
 </head>
 
 <body>
   <div class="app">
-    <div class="sidebar-overlay" id="sidebar-overlay"></div>
-    <div class="sidebar">
-      <div class="sidebar-brand">
-        <span class="sidebar-logo">&#123;&#125;</span>
-        <span class="sidebar-title">Pawn Playground</span>
+    <header class="app-navbar">
+      <div class="app-brand">
+        <span class="app-logo" aria-hidden="true">&#123;&#125;</span>
+        <span>Pawn Playground</span>
       </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-label">Documents</div>
-        <div class="document-list"></div>
+      <nav class="dropdown" aria-label="open.mp services">
+        <button type="button" class="btn btn-sm toolbar-btn dropdown-toggle" data-bs-toggle="dropdown"
+          aria-expanded="false">open.mp</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="https://open.mp/">Open Multiplayer</a></li>
+          <li><a class="dropdown-item" href="https://open.mp/docs">Documentation</a></li>
+          <li><a class="dropdown-item" href="https://packages.open.mp/">Pawndex</a></li>
+          <li><a class="dropdown-item" href="https://models.open.mp/">Model Viewer</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="btn btn-sm toolbar-btn toolbar-btn-menu" id="sidebar-toggle" title="Toggle sidebar"
+          aria-label="Toggle sidebar" aria-controls="documents-sidebar" aria-expanded="false">
+          <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+        </button>
+        <button class="btn btn-sm toolbar-btn toolbar-btn-run" id="run" title="Run (Ctrl+Enter)">
+          <i class="bi bi-play-fill" aria-hidden="true"></i><span class="btn-label"> Run</span>
+        </button>
+        <button class="btn btn-sm toolbar-btn" id="compile" aria-label="Compile" title="Compile (Alt+Shift+C)">
+          <i class="bi bi-check2" aria-hidden="true"></i><span class="btn-label"> Compile</span>
+        </button>
       </div>
-
+      <div class="toolbar-compiler dropdown">
+        <button class="btn btn-sm toolbar-btn compiler-menu-toggle" id="compiler-menu" type="button"
+          data-bs-toggle="dropdown" aria-label="Compiler outputs" aria-expanded="false">
+          <i class="bi bi-three-dots" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown-menu" aria-labelledby="compiler-menu">
+          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-lst" aria-label="Generate LST output" title="Generate LST output (Alt+Shift+L)">
+            <i class="bi bi-list-columns-reverse" aria-hidden="true"></i><span class="btn-label"> LST</span>
+          </button>
+          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-asm" aria-label="Generate ASM output" title="Generate ASM output (Alt+Shift+A)">
+            <i class="bi bi-box" aria-hidden="true"></i><span class="btn-label"> ASM</span>
+          </button>
+          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-macros" aria-label="Show macro expansions" title="Show macro expansions (Alt+Shift+M)">
+            <i class="bi bi-braces" aria-hidden="true"></i><span class="btn-label"> Macros</span>
+          </button>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-sm toolbar-btn" id="install-app" aria-label="Install Pawn Playground" hidden title="Install Pawn Playground">
+          <i class="bi bi-download" aria-hidden="true"></i><span class="btn-label"> Install</span>
+        </button>
+        <button class="btn btn-sm toolbar-btn" id="share-btn" aria-label="Share code via link" title="Share code via link">
+          <i class="bi bi-link-45deg" aria-hidden="true"></i><span class="btn-label"> Share</span>
+        </button>
+        <span class="toolbar-divider"></span>
+        <div class="dropdown">
+          <button type="button" class="btn btn-sm toolbar-btn dropdown-toggle" data-bs-toggle="dropdown"
+            aria-label="Editor keymap" aria-expanded="false">
+            <i class="bi bi-keyboard" aria-hidden="true"></i><span class="btn-label keymap-current"></span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end select-keymap">
+            <li><a class="dropdown-item" href="#" data-keymap="default">Default</a></li>
+            <li>
+              <hr class="dropdown-divider">
+            </li>
+            <li><a class="dropdown-item" href="#" data-keymap="vscode">VS Code</a></li>
+            <li><a class="dropdown-item" href="#" data-keymap="vim">Vim</a></li>
+            <li><a class="dropdown-item" href="#" data-keymap="emacs">Emacs</a></li>
+            <li><a class="dropdown-item" href="#" data-keymap="sublime">Sublime</a></li>
+          </ul>
+        </div>
+      </div>
     </div>
 
-    <div class="main">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <button class="btn btn-sm toolbar-btn toolbar-btn-menu" id="sidebar-toggle" title="Toggle sidebar"
-            aria-label="Toggle sidebar">
-            <i class="bi bi-layout-sidebar"></i>
-          </button>
-          <span class="toolbar-divider toolbar-divider-menu"></span>
-          <button class="btn btn-sm toolbar-btn toolbar-btn-run" id="run" title="Run (Ctrl+Enter)">
-            <i class="bi bi-play-fill"></i><span class="btn-label"> Run</span>
-          </button>
-          <button class="btn btn-sm toolbar-btn toolbar-btn-primary" id="compile" title="Compile (Alt+Shift+C)">
-            <i class="bi bi-check2"></i><span class="btn-label"> Compile</span>
-          </button>
-          <span class="toolbar-divider"></span>
-          <button class="btn btn-sm toolbar-btn" id="compile-lst" title="Generate LST output (Alt+Shift+L)">
-            <i class="bi bi-list-columns-reverse"></i><span class="btn-label"> LST</span>
-          </button>
-          <button class="btn btn-sm toolbar-btn" id="compile-asm" title="Generate ASM output (Alt+Shift+A)">
-            <i class="bi bi-box"></i><span class="btn-label"> ASM</span>
-          </button>
-          <button class="btn btn-sm toolbar-btn" id="compile-macros" title="Show macro expansions (Alt+Shift+M)">
-            <i class="bi bi-braces"></i><span class="btn-label"> Macros</span>
-          </button>
-          <span class="toolbar-divider"></span>
-          <span class="compile-status" id="compile-status"></span>
-        </div>
-        <div class="toolbar-right">
-          <button class="btn btn-sm toolbar-btn" id="install-app" hidden title="Install Pawn Playground">
-            <i class="bi bi-download"></i><span class="btn-label"> Install</span>
-          </button>
-          <button class="btn btn-sm toolbar-btn" id="share-btn" title="Share code via link">
-            <i class="bi bi-link-45deg"></i><span class="btn-label"> Share</span>
-          </button>
-          <span class="toolbar-divider"></span>
-          <div class="dropdown">
-            <button type="button" class="btn btn-sm toolbar-btn dropdown-toggle" data-bs-toggle="dropdown">
-              <i class="bi bi-keyboard"></i><span class="btn-label keymap-current"></span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end select-keymap">
-              <li><a class="dropdown-item" href="#" data-keymap="default">Default</a></li>
-              <li>
-                <hr class="dropdown-divider">
-              </li>
-              <li><a class="dropdown-item" href="#" data-keymap="vscode">VS Code</a></li>
-              <li><a class="dropdown-item" href="#" data-keymap="vim">Vim</a></li>
-              <li><a class="dropdown-item" href="#" data-keymap="emacs">Emacs</a></li>
-              <li><a class="dropdown-item" href="#" data-keymap="sublime">Sublime</a></li>
-            </ul>
-          </div>
-        </div>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar" id="documents-sidebar" aria-labelledby="documents-title">
+      <div class="sidebar-heading">
+        <div class="sidebar-section-label" id="documents-title">Documents</div>
+        <button class="btn-close sidebar-close" type="button" hidden aria-label="Close documents"></button>
       </div>
+      <div class="document-list"></div>
+    </aside>
 
+    <main class="main" aria-label="Workspace">
       <div class="editor"></div>
 
       <div class="output">
-        <div class="output-tabs">
-          <button class="output-tab active" data-tab="output"><i class="bi bi-terminal"></i><span class="tab-label">
-              Output</span></button>
-          <button class="output-tab" data-tab="build"><i class="bi bi-wrench"></i><span class="tab-label">
-              Build</span><span class="tab-badge" id="build-tab-badge"></span></button>
-          <button class="output-tab" data-tab="lst"><i class="bi bi-list-columns-reverse"></i><span class="tab-label">
-              LST</span></button>
-          <button class="output-tab" data-tab="asm"><i class="bi bi-box"></i><span class="tab-label">
-              ASM</span></button>
-          <button class="output-tab" data-tab="macros"><i class="bi bi-braces"></i><span class="tab-label">
-              Macros</span></button>
+        <div class="separator" role="separator" aria-label="Resize output" aria-orientation="horizontal"
+          aria-controls="compiler-results" tabindex="0"></div>
+        <div class="output-header">
+          <div class="output-tabs" role="tablist" aria-label="Compiler results">
+            <button class="output-tab active" id="tab-output" type="button" role="tab" data-tab="output"
+              aria-controls="panel-output" aria-selected="true" tabindex="0">
+              <i class="bi bi-terminal" aria-hidden="true"></i><span>Output</span></button>
+            <button class="output-tab" id="tab-build" type="button" role="tab" data-tab="build"
+              aria-controls="panel-build" aria-selected="false" tabindex="-1">
+              <i class="bi bi-wrench" aria-hidden="true"></i><span>Build</span><span class="tab-badge" id="build-tab-badge"></span></button>
+            <button class="output-tab" id="tab-lst" type="button" role="tab" data-tab="lst"
+              aria-controls="panel-lst" aria-selected="false" tabindex="-1">
+              <i class="bi bi-list-columns-reverse" aria-hidden="true"></i><span>LST</span></button>
+            <button class="output-tab" id="tab-asm" type="button" role="tab" data-tab="asm"
+              aria-controls="panel-asm" aria-selected="false" tabindex="-1">
+              <i class="bi bi-box" aria-hidden="true"></i><span>ASM</span></button>
+            <button class="output-tab" id="tab-macros" type="button" role="tab" data-tab="macros"
+              aria-controls="panel-macros" aria-selected="false" tabindex="-1">
+              <i class="bi bi-braces" aria-hidden="true"></i><span>Macros</span></button>
+          </div>
+          <button class="output-tab output-toggle" type="button" aria-controls="compiler-results" aria-expanded="true"
+            aria-label="Collapse output" title="Collapse output">
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
         </div>
-        <div class="separator"></div>
-        <div class="scroller">
-          <div class="output-gutter" aria-hidden="true">1</div>
-          <pre class="program-output" data-panel="output"></pre>
-          <pre class="compiler-output" data-panel="build" style="display:none"></pre>
-          <pre class="compiler-output-lst cm-s-pawn" data-panel="lst" style="display:none"></pre>
-          <pre class="compiler-output-asm cm-s-pawn" data-panel="asm" style="display:none"></pre>
+        <div class="output-body" id="compiler-results">
+          <div class="result-panel" id="panel-output" role="tabpanel" aria-labelledby="tab-output" tabindex="0">
+            <div class="result-note" hidden></div>
+            <div class="scroller">
+              <div class="output-gutter" aria-hidden="true"></div>
+              <pre class="program-output"></pre>
+              <p class="result-empty">No results yet.</p>
+            </div>
+          </div>
+          <div class="result-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build" tabindex="0" hidden>
+            <div class="result-note" hidden></div>
+            <ul class="build-diagnostics" hidden></ul>
+            <div class="scroller">
+              <div class="output-gutter" aria-hidden="true"></div>
+              <pre class="compiler-output"></pre>
+              <p class="result-empty">No results yet.</p>
+            </div>
+          </div>
+          <div class="result-panel" id="panel-lst" role="tabpanel" aria-labelledby="tab-lst" tabindex="0" hidden>
+            <div class="result-note" hidden></div>
+            <div class="scroller">
+              <div class="output-gutter" aria-hidden="true"></div>
+              <pre class="compiler-output-lst cm-s-pawn"></pre>
+              <p class="result-empty">No results yet.</p>
+            </div>
+          </div>
+          <div class="result-panel" id="panel-asm" role="tabpanel" aria-labelledby="tab-asm" tabindex="0" hidden>
+            <div class="result-note" hidden></div>
+            <div class="scroller">
+              <div class="output-gutter" aria-hidden="true"></div>
+              <pre class="compiler-output-asm cm-s-pawn"></pre>
+              <p class="result-empty">No results yet.</p>
+            </div>
+          </div>
+          <div class="result-panel" id="panel-macros" role="tabpanel" aria-labelledby="tab-macros" tabindex="0" hidden>
+            <div class="result-note" hidden></div>
+            <div class="scroller">
+              <div class="output-gutter" aria-hidden="true"></div>
+              <pre class="compiler-output-macros cm-s-pawn"></pre>
+              <p class="result-empty">No results yet.</p>
+            </div>
+            <div class="macro-stepper" hidden>
+              <button class="btn btn-sm macro-btn backward" type="button" aria-label="Previous macro step"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+              <span class="current-step" role="status"></span>
+              <button class="btn btn-sm macro-btn forward" type="button" aria-label="Next macro step"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            </div>
+          </div>
         </div>
-        <div class="macro-stepper" style="display:none">
-          <button class="btn btn-sm macro-btn backward"><i class="bi bi-chevron-left"></i></button>
-          <span class="current-step"></span>
-          <button class="btn btn-sm macro-btn forward"><i class="bi bi-chevron-right"></i></button>
-        </div>
+      </div>
+    </main>
+    <div class="status-bar">
+      <span class="compile-status" id="compile-status" role="status"></span>
+      <div class="dropdown dropup">
+        <button class="shortcut-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
+          aria-expanded="false">Shortcuts</button>
+        <dl class="dropdown-menu dropdown-menu-end shortcut-list">
+          <dt>Run</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
+          <dt>Compile</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></dd>
+          <dt>Generate LST</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></dd>
+          <dt>Generate ASM</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></dd>
+          <dt>Show macro expansions</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd></dd>
+        </dl>
       </div>
     </div>
   </div>
@@ -121,7 +200,7 @@
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="delete-doc-modal-label"><i class="bi bi-trash3"></i> Delete Document</h5>
+          <h5 class="modal-title" id="delete-doc-modal-label"><i class="bi bi-trash3" aria-hidden="true"></i> Delete Document</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -139,7 +218,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="new-doc-modal-label"><i class="bi bi-file-earmark-plus"></i> New Document</h5>
+          <h5 class="modal-title" id="new-doc-modal-label"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i> New Document</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -162,7 +241,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=2"></script>
+  <script src="/js/ppg-editor.bundle.js?v=4"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

@@ -75,6 +75,7 @@ window.PPG = (function (self) {
             queueMicrotask(() => applyDiagnostics());
           }
           setSaveTimeout();
+          $app.trigger('sourceChanged');
         }
       })
     ];
@@ -102,17 +103,6 @@ window.PPG = (function (self) {
   }
 
   const demoCode = [
-      '/*',
-      ' * Pawn Playground — click Run, Compile, LST, ASM, or Macros.',
-      ' *',
-      ' * Shortcuts:',
-      ' *   Ctrl+Enter   - run',
-      ' *   Alt+Shift+C  - compile',
-      ' *   Alt+Shift+L  - generate LST output',
-      ' *   Alt+Shift+A  - generate ASM output',
-      ' *   Alt+Shift+M  - show macro expansions',
-      ' */',
-      '',
       '#include <open.mp>',
       '',
       '#define MAX_ITEMS 5',
@@ -161,7 +151,6 @@ window.PPG = (function (self) {
       if (docs[i].uid === activeUid) { foundDoc = i; break; }
     }
     setActiveDocument(foundDoc !== null ? foundDoc : (findActiveDoc() || 1));
-    syncDocumentList();
   });
 
   // ---- Lint ----------------------------------------------------------------
@@ -278,6 +267,7 @@ window.PPG = (function (self) {
         lintErrors = [];
         applyDiagnostics();
         syncDocumentList();
+        $app.trigger('documentChanged');
         saveDocuments();
       });
       return; // async — callback handles the rest
@@ -291,6 +281,7 @@ window.PPG = (function (self) {
     lintErrors = docs[doc].errors || [];
     applyDiagnostics();
     syncDocumentList();
+    $app.trigger('documentChanged');
   }
 
   function syncDocumentList() {
@@ -298,6 +289,7 @@ window.PPG = (function (self) {
     docs.forEach(function(doc, idx) {
       var $item = $('<a class="list-group-item" href="#"/>')
         .toggleClass('active', idx === activeDoc)
+        .attr('aria-current', idx === activeDoc ? 'true' : null)
         .toggleClass('new-doc', idx === 0)
         .data('doc-idx', idx);
       $('<span class="doc-item-name"/>').text(doc.name).appendTo($item);
@@ -404,7 +396,7 @@ window.PPG = (function (self) {
     e.preventDefault();
     setActiveDocument($(this).data('doc-idx'));
     saveDocuments();
-    view.focus();
+    if ($(this).data('doc-idx') !== 0) view.focus();
     return false;
   });
 
@@ -412,6 +404,13 @@ window.PPG = (function (self) {
 
   self.setEditorFocus = function() { view.focus(); };
   self.updateEditorSize = function() { view.requestMeasure(); };
+  self.getCurrentDocumentId = function() { return docs[activeDoc].uid; };
+  self.getDocumentIds = function() { return docs.slice(1).map(doc => doc.uid); };
+  self.goToSourceLine = function(number) {
+    const line = view.state.doc.line(number);
+    view.dispatch({selection: {anchor: line.from}, effects: EditorView.scrollIntoView(line.from, {y: 'center'})});
+    view.focus();
+  };
   self.getCurrentCode = function() { return view.state.doc.toString(); };
   self.setCurrentCode = function(code) {
     view.dispatch({changes: {from: 0, to: view.state.doc.length, insert: code}});
@@ -422,7 +421,7 @@ window.PPG = (function (self) {
     resize: function() { self.updateEditorSize(); },
     pagehide: function() { saveDocuments(); }
   });
-  view.focus();
+  if (!window.matchMedia('(pointer: coarse)').matches) view.focus();
 
   return self;
 }(window.PPG || {}));

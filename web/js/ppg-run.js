@@ -4,53 +4,101 @@ window.PPG = (function (self) {
   // ---- WASM compile -------------------------------------------------------
 
   var wasmJobId = 0;
-  var runId = 0;
   var $app = $('.app');
   var $output = $app.find('.output');
-  var $outputScroller = $output.find('.scroller');
-  var $compilerOutput = $output.find('.compiler-output');
-  var $compilerOutputLst = $output.find('.compiler-output-lst');
-  var $compilerOutputAsm = $output.find('.compiler-output-asm');
-  var $programOutput = $output.find('.program-output');
+  var $tabs = $output.find('[role="tab"]');
   var $runButtons = $('#run,#compile,#compile-lst,#compile-asm,#compile-macros');
-  var $outputFields = $output.find('.compiler-output,.compiler-output-lst,.compiler-output-asm,.program-output');
   var $status = $('#compile-status');
   var $buildBadge = $('#build-tab-badge');
-  var activeMode = null;
-  var lastInput = null;
-  var macroStep, numMacroSteps;
+  var $macroStepper = $output.find('.macro-stepper');
+  var documents = new Map();
+  var documentId = self.getCurrentDocumentId();
+  var activeTab = 'output';
+  var compilingDocument = null;
+  var runningDocument = null;
+  var panels = new Map($tabs.toArray().map(function(tab) {
+    var panel = document.getElementById(tab.getAttribute('aria-controls'));
+    return [tab.dataset.tab, {
+      element: panel,
+      scroller: panel.querySelector('.scroller'),
+      content: panel.querySelector('pre'),
+      gutter: panel.querySelector('.output-gutter'),
+      note: panel.querySelector('.result-note'),
+      empty: panel.querySelector('.result-empty')
+    }];
+  }));
 
-  function setBuildBadge(hardErrors, warnings) {
-    if (hardErrors > 0) {
-      $buildBadge.text(hardErrors).removeClass('tab-badge-warn').addClass('visible');
-    } else if (warnings > 0) {
-      $buildBadge.text(warnings).addClass('tab-badge-warn').addClass('visible');
-    } else {
-      $buildBadge.removeClass('visible tab-badge-warn');
+  function resultsFor(id) {
+    if (!documents.has(id)) documents.set(id, {});
+    return documents.get(id);
+  }
+
+  function activateTab(name, expand) {
+    activeTab = name;
+    $tabs.each(function() {
+      var selected = this.dataset.tab === name;
+      $(this).toggleClass('active', selected).attr({'aria-selected': selected, tabindex: selected ? 0 : -1});
+      panels.get(this.dataset.tab).element.hidden = !selected;
+    });
+    $app.trigger('outputTabChanged');
+    var result = resultsFor(documentId)[name];
+    if (expand) self.setOutputExpanded(true);
+    if (result) panels.get(name).scroller.scrollTo(result.left || 0, result.top || 0);
+  }
+
+  $tabs.on('click', function() {
+    saveScroll();
+    activateTab(this.dataset.tab, true);
+    restoreBuildStatus();
+  }).on('keydown', function(event) {
+    var index = $tabs.index(this);
+    switch (event.key) {
+      case 'ArrowLeft': index--; break;
+      case 'ArrowRight': index++; break;
+      case 'Home': index = 0; break;
+      case 'End': index = $tabs.length - 1; break;
+      default: return;
     }
-  }
-
-  $runButtons.removeAttr('disabled');
-  $status.text('ready').removeClass('err warn').addClass('ok');
-
-  // ---- Output tabs --------------------------------------------------------
-
-  function activateTab(name) {
-    $output.find('.output-tab').each(function() {
-      $(this).toggleClass('active', $(this).data('tab') === name);
-    });
-    var panelName = (name === 'macros') ? 'lst' : name;
-    $outputFields.each(function() {
-      var panel = $(this).data('panel');
-      if (panel) {
-        $(this).toggle(panel === panelName);
-      }
-    });
-  }
-
-  $output.find('.output-tab').on('click', function() {
-    activateTab($(this).data('tab'));
+    event.preventDefault();
+    var tab = $tabs.get((index + $tabs.length) % $tabs.length);
+    tab.focus();
+    tab.click();
   });
+
+  function saveScroll() {
+    var result = resultsFor(documentId)[activeTab];
+    if (!result || $output.hasClass('output-collapsed')) return;
+    var scroller = panels.get(activeTab).scroller;
+    result.top = scroller.scrollTop;
+    result.left = scroller.scrollLeft;
+  }
+
+  $app.on('outputCollapsing', saveScroll);
+  $app.on('outputExpanded', function() { activateTab(activeTab, false); });
+
+  $app.on('documentChanged', function() {
+    var nextId = self.getCurrentDocumentId();
+    var remainingIds = new Set(self.getDocumentIds());
+    documents.forEach(function(_, id) {
+      if (!remainingIds.has(id) && id !== documentId) documents.delete(id);
+    });
+    if (nextId === documentId) {
+      updateNotes();
+      return;
+    }
+    saveScroll();
+    resultsFor(documentId).tab = activeTab;
+    if (!remainingIds.has(documentId)) documents.delete(documentId);
+    documentId = nextId;
+    var results = resultsFor(documentId);
+    panels.forEach(function(_, name) { renderPanel(name, results[name]); });
+    activateTab(results.tab || 'output', false);
+    updateNotes();
+    applyEditorDiagnostics(results.build?.source === self.getCurrentCode() ? results.build.diagnostics : []);
+    restoreBuildStatus();
+  }).on('sourceChanged', updateNotes);
+
+  $status.text('ready').addClass('ok');
 
   // ---- Persistent WASM workers -------------------------------------------
   //
@@ -142,179 +190,254 @@ window.PPG = (function (self) {
     });
   }
 
-  function handleEvent(event, output) {
-    switch (event) {
-      case 'compiler-output':   onCompilerOutput(output); break;
-      case 'compiler-errors':   onCompilerErrors(output); break;
-      case 'compiler-lst':      onCompilerLST(output); break;
-      case 'compiler-asm':      onCompilerASM(output); break;
-      case 'program-output':    onProgramOutput(output); break;
+  var modes = {run: 0, build: 0, lst: 1, asm: 2, macros: 3};
+
+  $runButtons.on('click', function() {
+    var mode = this.id === 'compile' ? 'build' : this.id.replace('compile-', '');
+    compile(mode, this);
+  });
+
+  async function compile(mode, button) {
+    if (compilingDocument !== null || (mode === 'run' && runningDocument !== null)) return;
+    var id = documentId;
+    compilingDocument = id;
+    var source = self.getCurrentCode();
+    var results = resultsFor(id);
+    var action = {status: 'Compiling…', tone: '', collapseRevision: self.getOutputCollapseRevision()};
+    results.latestAction = action;
+    updateNotes();
+    var compilerMenu = document.getElementById('compiler-menu');
+    if (compilerMenu.getAttribute('aria-expanded') === 'true') {
+      bootstrap.Dropdown.getInstance(compilerMenu).hide();
+      compilerMenu.focus();
+    }
+    $(button).addClass('compiling');
+    updateActionAvailability();
+    restoreBuildStatus();
+    try {
+      var compiled = await wasmCompile(source, modes[mode]);
+      var diagnostics = parseCompilerErrors(compiled.stderr);
+      var failed = compiled.exitCode !== 0;
+      var errors = diagnostics.filter(function(item) { return item.type !== 'warning'; }).length;
+      var warnings = diagnostics.length - errors;
+      var status = failed ? (errors ? errors + ' error(s)' : 'Compile failed')
+        : warnings ? warnings + ' warning(s)' : 'OK';
+      var updated = ['build'];
+      results.build = {
+        source: source,
+        action: action,
+        text: (compiled.stderr + (modes[mode] === 0 ? compiled.stdout : ''))
+          .replace(/^SUBST\([^)]*\):.*$\n?/gm, ''),
+        diagnostics: diagnostics,
+        errors: errors,
+        warnings: warnings,
+        status: status,
+        tone: failed ? 'err' : warnings ? 'warn' : 'ok'
+      };
+      var shouldRun = !failed && mode === 'run' && compiled.amxBytes?.byteLength;
+      action.status = shouldRun ? 'Running…' : results.build.status;
+      action.tone = shouldRun ? '' : results.build.tone;
+      var target = shouldRun ? 'output' : failed || mode === 'run' ? 'build' : mode;
+      if (!failed && mode !== 'build' && mode !== 'run') {
+        var text = mode === 'asm'
+          ? compiled.asm.replace(/; line ([0-9a-f]+)/gi, function(match, line) {
+              return '; line ' + parseInt(line, 16);
+            })
+          : compiled.lst.replace(/(^#line \d+$\n\s*)+(#line \d+)/mg, '$2').trimStart();
+        results[mode] = {source: source, text: text};
+        if (mode === 'macros') {
+          results.macros.replacements = parseMacroReplacements(compiled.stdout);
+          results.macros.step = 1;
+        }
+        updated.push(mode);
+      }
+      results.tab = target;
+      if (id === documentId) {
+        if (!updated.includes(activeTab)) saveScroll();
+        updated.forEach(function(name) { renderPanel(name, results[name]); });
+        updateNotes();
+        if (source === self.getCurrentCode()) applyEditorDiagnostics(diagnostics);
+        activateTab(target, false);
+        if (!shouldRun) self.showOutputResult(action.collapseRevision);
+      }
+      if (shouldRun) runProgram(id, results, action, source, compiled.amxBytes);
+    } catch (error) {
+      results.build = {
+        source: source, action: action, text: String(error), diagnostics: [],
+        errors: 0, warnings: 0, status: 'Compiler unavailable', tone: 'err'
+      };
+      action.status = results.build.status;
+      action.tone = results.build.tone;
+      results.tab = 'build';
+      if (id === documentId) {
+        if (activeTab !== 'build') saveScroll();
+        renderPanel('build', results.build);
+        updateNotes();
+        activateTab('build', false);
+        self.showOutputResult(action.collapseRevision);
+      }
+    } finally {
+      compilingDocument = null;
+      $(button).removeClass('compiling');
+      updateActionAvailability();
+      restoreBuildStatus();
     }
   }
 
-  function clearOutput() {
-    $outputFields.hide().empty();
-    $output.find('.macro-stepper').hide();
-    setBuildBadge(0, 0);
+  async function runProgram(id, results, action, source, amxBytes) {
+    runningDocument = id;
+    var ran;
+    try {
+      ran = await wasmRun(amxBytes);
+    } catch (error) {
+      ran = {exitCode: 1, stderr: String(error)};
+    } finally {
+      runningDocument = null;
+      updateActionAvailability();
+    }
+    var failed = ran.exitCode !== 0;
+    var message = [ran.stdout, failed && ran.stderr].filter(Boolean).join('\n');
+    results.output = {
+      source: source,
+      action: action,
+      text: message.trim() ? message : '(no output)',
+      status: failed ? 'Runtime error ' + ran.exitCode : 'Done',
+      tone: failed ? 'err' : 'ok'
+    };
+    action.status = results.output.status;
+    action.tone = results.output.tone;
+    if (id === documentId) {
+      renderPanel('output', results.output);
+      updateNotes();
+      if (activeTab === 'output') {
+        activateTab('output', false);
+        self.showOutputResult(action.collapseRevision);
+      }
+      restoreBuildStatus();
+    }
   }
 
-  // ---- Compile dispatch ---------------------------------------------------
-
-  function dispatchCompile(mode, compileEvent) {
-    var code = self.getCurrentCode();
-    $runButtons.attr('disabled', true);
-    clearOutput();
-
-    var modeInt = (mode === 'asm')    ? 2
-                : (mode === 'macros') ? 3
-                : (mode === 'lst')    ? 1
-                : 0;  /* 'run' and 'compile' both need mode 0 (full compile → AMX) */
-    activeMode = mode;
-    lastInput = code;
-    $runButtons.addClass('compiling');
-    $status.text('Compiling\u2026').removeClass('ok err warn');
-
-    wasmCompile(code, modeInt).then(function(result) {
-      var thisRunId = ++runId;
-      $runButtons.removeAttr('disabled').removeClass('compiling');
-
-      var errors = parseCompilerErrors(result.stderr);
-      var warnings = errors.filter(function(e) { return e.type === 'warning'; });
-      var hardErrors = errors.filter(function(e) { return e.type !== 'warning'; });
-      if (result.exitCode === 0) {
-        $status.text(warnings.length ? warnings.length + ' warning(s)' : 'OK')
-               .removeClass('err').addClass(warnings.length ? 'warn' : 'ok');
-      } else {
-        $status.text(hardErrors.length + ' error(s)').removeClass('ok warn').addClass('err');
-      }
-      setBuildBadge(hardErrors.length, warnings.length);
-
-      if (mode === 'run') {
-        // Always show build output first, switch to program output after execution.
-        handleEvent('compiler-output', { runId: thisRunId, data: result.stderr + result.stdout });
-        if (errors.length) {
-          handleEvent('compiler-errors', { runId: thisRunId, data: errors });
-        }
-        if (result.exitCode === 0 && result.amxBytes && result.amxBytes.byteLength) {
-          activateTab('output');
-          $status.text('Running\u2026').removeClass('ok err warn');
-          wasmRun(result.amxBytes).then(function(runResult) {
-            handleEvent('program-output', { runId: thisRunId, data: runResult.stdout, stderr: runResult.stderr, exitCode: runResult.exitCode });
-          });
-        } else {
-          // Compile failed — show build tab.
-          activateTab('build');
-        }
-      } else if (mode === 'compile') {
-        handleEvent('compiler-output', { runId: thisRunId, data: result.stderr + result.stdout });
-        if (errors.length) {
-          handleEvent('compiler-errors', { runId: thisRunId, data: errors });
-        }
-        activateTab('build');
-      } else if (compileEvent === 'compile-asm') {
-        handleEvent('compiler-output', { runId: thisRunId, data: result.stderr });
-        handleEvent('compiler-asm', { runId: thisRunId, data: result.asm });
-        activateTab('asm');
-      } else {
-        // LST / Macros
-        var macroReplacements = [];
-        if (compileEvent === 'compile-macros') {
-          var substRe = /^SUBST\(([^)]+)\):\s*(\d+)\.(\d+)-(\d+)\s*=\s*\((\d+)\)\s*(.*)$/gm;
-          var m;
-          while ((m = substRe.exec(result.stdout)) !== null) {
-            /* Only process substitutions in the user's input file, not includes. */
-            if (m[1] !== '/input.p' && m[1] !== 'input.p') continue;
-            macroReplacements.push({
-              line:        parseInt(m[2], 10),
-              col:         parseInt(m[3], 10) - 1,
-              end:         parseInt(m[4], 10),
-              start_len:   parseInt(m[5], 10),
-              replacement: m[6]
-            });
-          }
-        }
-        // Only put content in the build panel if there are actual errors/warnings.
-        if (errors.length) {
-          handleEvent('compiler-output', { runId: thisRunId, data: result.stderr });
-          handleEvent('compiler-errors', { runId: thisRunId, data: errors });
-        }
-        handleEvent('compiler-lst', {
-          runId: thisRunId,
-          data: result.lst,
-          macroReplacements: macroReplacements
-        });
-        activateTab(compileEvent === 'compile-macros' ? 'macros' : 'lst');
-      }
+  function updateActionAvailability() {
+    $runButtons.each(function() {
+      var unavailable = compilingDocument !== null || (this.id === 'run' && runningDocument !== null);
+      $(this).attr('aria-disabled', unavailable ? 'true' : null);
     });
   }
 
   function parseCompilerErrors(text) {
-    var errors = [];
-    var re = /^[^(]+\((\d+)\)\s*:\s*(error|warning|fatal error)\s+\d+:\s*(.+)$/gm;
-    var m;
-    while ((m = re.exec(text)) !== null) {
-      errors.push({ line: parseInt(m[1], 10), type: m[2], message: m[3] });
-    }
-    return errors;
-  }
-
-  $('#run').on('click', function() {
-    dispatchCompile('run', 'compile-lst');
-  });
-
-  $('#compile').on('click', function() {
-    dispatchCompile('compile', 'compile-lst');
-  });
-
-  $('#compile-lst').on('click', function() {
-    dispatchCompile('lst', 'compile-lst');
-  });
-
-  $('#compile-asm').on('click', function() {
-    dispatchCompile('asm', 'compile-asm');
-  });
-
-  $('#compile-macros').on('click', function() {
-    dispatchCompile('macros', 'compile-macros');
-  });
-
-  // ---- Macro stepper -------------------------------------------------------
-
-  function setMacroStep(idx) {
-    var dir = macroStep - idx;
-    macroStep = Math.max(1, Math.min(idx, numMacroSteps));
-    $('.macro-stepper .current-step').text(macroStep + ' / ' + numMacroSteps);
-
-    $('.compiler-output-lst .repl-line').each(function() {
-      var $this = $(this);
-      var step = +$this.data('step');
-      $this
-        .toggleClass('behind', step < macroStep)
-        .toggleClass('active', step === macroStep)
-        .toggleClass('ahead', step > macroStep)
-        .toggleClass('dir-left', step === macroStep && dir < 0)
-        .toggleClass('dir-right', step === macroStep && dir > 0);
+    return Array.from(text.matchAll(/^([^\n]+?)\((\d+)\)\s*:\s*(error|warning|fatal error)\s+\d+:\s*(.+)$/gm), function(match) {
+      return {file: match[1], line: Number(match[2]), type: match[3], message: match[4]};
     });
-
-    if (macroStep !== 1 && macroStep !== numMacroSteps) {
-      var scrollerTop = $outputScroller.scrollTop();
-      var scrollerHeight = $outputScroller.height();
-      var $active = $output.find('.repl-line.active');
-      if ($active.length) {
-        var activeTop = $active.position().top + scrollerTop;
-        if (activeTop < scrollerTop + 60) {
-          $outputScroller.scrollTop(activeTop - 60);
-        } else if (activeTop > scrollerTop + scrollerHeight - 40) {
-          $outputScroller.scrollTop(activeTop - scrollerHeight + 40);
-        }
-      }
-    }
   }
 
-  $('.macro-stepper .forward').on('click', function() { setMacroStep(macroStep + 1); });
-  $('.macro-stepper .backward').on('click', function() { setMacroStep(macroStep - 1); });
+  function parseMacroReplacements(text) {
+    return Array.from(text.matchAll(/^SUBST\(\/?input\.p\):\s*(\d+)\.(\d+)-(\d+)\s*=\s*\((\d+)\)\s*(.*)$/gm), function(match) {
+      return {line: Number(match[1]), col: Number(match[2]) - 1, length: Number(match[4]), replacement: match[5]};
+    });
+  }
 
-  // ---- Output renderers ----------------------------------------------------
+  function isSourceDiagnostic(item, lineCount) {
+    return /^\/?input\.p$/.test(item.file) && item.line > 0 && item.line <= lineCount;
+  }
+
+  function applyEditorDiagnostics(diagnostics) {
+    var lineCount = self.getCurrentCode().split('\n').length;
+    self.setEditorErrors(diagnostics.filter(function(item) {
+      return isSourceDiagnostic(item, lineCount);
+    }).map(function(item) {
+      return {startLine: item.line, endLine: item.line, message: item.message, type: item.type};
+    }));
+  }
+
+  function restoreBuildStatus() {
+    var results = resultsFor(documentId);
+    var build = results.build;
+    var count = build && (build.errors || build.warnings);
+    $buildBadge.text(count || '').toggleClass('visible', !!count)
+      .toggleClass('tab-badge-warn', !!count && !build.errors);
+    var status = results.latestAction;
+    $status.removeClass('ok err warn').addClass(status ? status.tone : 'ok')
+      .text(status ? status.status : 'ready');
+  }
+
+  function updateNotes() {
+    var results = resultsFor(documentId);
+    var source = self.getCurrentCode();
+    panels.forEach(function(panel, name) {
+      var result = results[name];
+      var stale = !!result && result.source !== source;
+      var note = [];
+      if (stale) note.push('Result from an earlier edit');
+      if (result?.status && result.action !== results.latestAction) note.push(result.status);
+      panel.note.hidden = note.length === 0;
+      panel.note.textContent = note.join(' · ');
+    });
+    $output.find('.build-diagnostics button').prop('disabled', !!results.build && results.build.source !== source);
+  }
+
+  function renderPanel(name, result) {
+    var panel = panels.get(name);
+    panel.content.replaceChildren();
+    panel.gutter.textContent = '';
+    panel.empty.hidden = !!result && !!result.text.trim();
+    panel.empty.textContent = result ? 'No results to display.' : 'No results yet.';
+    if (name === 'build') renderDiagnostics(result);
+    if (name === 'macros') $macroStepper.prop('hidden', !result?.replacements?.length);
+    if (result?.replacements?.length) {
+      renderMacros(result, panel.content);
+      panel.empty.hidden = true;
+    } else if (result && name !== 'build' && name !== 'output') {
+      self.highlightCode(result.text, name === 'asm' ? 'text/x-pawn-asm' : 'text/x-pawn', panel.content);
+    } else if (result) {
+      panel.content.textContent = result.text;
+    }
+    if (panel.empty.hidden === false) return;
+    var lines = result?.replacements?.length ? result.source.split('\n').length
+      : panel.content.textContent.replace(/\n$/, '').split('\n').length;
+    if (result) panel.gutter.textContent = Array.from({length: lines}, function(_, i) { return i + 1; }).join('\n');
+  }
+
+  function renderDiagnostics(result) {
+    var $list = $output.find('.build-diagnostics').empty();
+    $list.prop('hidden', !result?.diagnostics.length);
+    if (!result) return;
+    var lineCount = result.source.split('\n').length;
+    result.diagnostics.forEach(function(item) {
+      var label = item.file.replace(/^\//, '') + ':' + item.line + ' · ' + item.type + ' · ' + item.message;
+      var $entry = $('<li/>').appendTo($list);
+      if (isSourceDiagnostic(item, lineCount)) {
+        $('<button type="button"/>').text(label).on('click', function() {
+          if (result.source === self.getCurrentCode()) self.goToSourceLine(item.line);
+        }).appendTo($entry);
+      } else {
+        $entry.text(label);
+      }
+    });
+  }
+
+  function setMacroStep(result, step, scroll) {
+    var panel = panels.get('macros');
+    var direction = result.step - step;
+    result.step = Math.max(1, Math.min(step, result.steps));
+    $macroStepper.find('.current-step').text(result.step + ' / ' + result.steps);
+    $macroStepper.find('.backward').attr('aria-disabled', result.step === 1);
+    $macroStepper.find('.forward').attr('aria-disabled', result.step === result.steps);
+    $(panel.content).find('.repl-line').each(function() {
+      var index = Number(this.dataset.step);
+      $(this).toggleClass('behind', index < result.step)
+        .toggleClass('active', index === result.step)
+        .toggleClass('ahead', index > result.step)
+        .toggleClass('dir-left', index === result.step && direction < 0)
+        .toggleClass('dir-right', index === result.step && direction > 0);
+    });
+    if (scroll) panel.content.querySelector('.repl-line.active')?.scrollIntoView({block: 'nearest'});
+  }
+
+  $macroStepper.find('.backward, .forward').on('click', function() {
+    if (this.getAttribute('aria-disabled') === 'true') return;
+    var result = resultsFor(documentId).macros;
+    setMacroStep(result, result.step + (this.classList.contains('forward') ? 1 : -1), true);
+  });
 
   function escape(str) {
     return str
@@ -363,84 +486,31 @@ window.PPG = (function (self) {
     }
   }
 
-  function renderMacros(output) {
-    var outputNode = $compilerOutputLst.get(0);
-    var rawLines = lastInput.split('\n').map(function(l) { return l || ' '; });
-    var lines = rawLines.map(function() { return []; });
-
-    var step = 1;
-    var lastIdx = output.macroReplacements.length - 1;
-
-    output.macroReplacements.forEach(function(repl, i) {
-      var l = repl.line - 1;
-      var line = rawLines[l];
-
-      rawLines[l] = line.substr(0, repl.col) + repl.replacement + line.substr(repl.col + repl.start_len);
-
-      var renderedLine =
-        escape(line.substr(0, repl.col)) +
-        '<span class="repl">' +
-          '<span class="old">' + escape(line.substr(repl.col, repl.start_len)) + '</span>' +
-          '<span class="new">' + escape(repl.replacement) + '</span>' +
-        '</span>' +
-        escape(line.substr(repl.col + repl.start_len));
-
-      var classes = ['repl-line', 'ahead'];
-      if (!lines[l].length) classes.push('first');
-      if (i === lastIdx || output.macroReplacements[i + 1].line !== repl.line) classes.push('last');
-
-      lines[l].push('<span class="' + classes.join(' ') + '" data-step="' + (++step) + '">' + renderedLine + '</span>');
+  function renderMacros(result, node) {
+    var rawLines = result.source.split('\n');
+    var replacements = rawLines.map(function() { return []; });
+    result.replacements.forEach(function(replacement, index) {
+      var lineIndex = replacement.line - 1;
+      var line = rawLines[lineIndex];
+      var before = line.slice(0, replacement.col);
+      var old = line.slice(replacement.col, replacement.col + replacement.length);
+      var after = line.slice(replacement.col + replacement.length);
+      rawLines[lineIndex] = before + replacement.replacement + after;
+      replacements[lineIndex].push(
+        '<span class="repl-line" data-step="' + (index + 2) + '">' + escape(before) +
+        '<span class="repl"><span class="old">' + escape(old) + '</span><span class="new">' +
+        escape(replacement.replacement) + '</span></span>' + escape(after) + '</span>'
+      );
     });
-
-    numMacroSteps = ++step === 2 ? 1 : step;
-    macroStep = 1;
-
-    lines.forEach(function(line, l) {
-      lines[l] = line.length === 0
-        ? '<span class="line">' + escape(rawLines[l]) + '</span>'
-        : line.join('');
-    });
-
-    outputNode.innerHTML = lines.join('');
-
-    $output.find('.macro-stepper').show();
-    setMacroStep(1);
-  }
-
-  function onCompilerASM(output) {
-    if (output.runId !== runId) return;
-
-    $runButtons.removeAttr('disabled');
-
-    var data = (output.data || '').replace(/; line ([0-9a-f]+)/gi, function(match, lineNum) {
-      return '; line ' + parseInt(lineNum, 16);
-    });
-
-    self.highlightCode(data, 'text/x-pawn-asm', $compilerOutputAsm.get(0));
-  }
-
-  function onProgramOutput(output) {
-    if (output.runId !== runId) return;
-
-    var exitCode = output.exitCode || 0;
-    var text = output.data || '';
-
-    if (exitCode !== 0) {
-      $status.text('Runtime error ' + exitCode).removeClass('ok warn').addClass('err');
-      if (output.stderr && output.stderr.trim()) {
-        text += (text ? '\n' : '') + output.stderr;
-      }
-    } else {
-      $status.text('Done').removeClass('err warn').addClass('ok');
-    }
-
-    $programOutput.empty();
-    if (text.trim()) {
-      $programOutput.append($('<span/>').text(text));
-    } else {
-      $programOutput.append($('<span class="program-output-empty"/>').text('(no output)'));
-    }
-    $outputScroller.scrollTop(0);
+    node.innerHTML = replacements.map(function(variants, index) {
+      if (!variants.length) return '<span class="line">' + escape(rawLines[index] || ' ') + '</span>';
+      variants[0] = variants[0].replace('repl-line', 'repl-line first');
+      var last = variants.length - 1;
+      variants[last] = variants[last].replace('repl-line', 'repl-line last');
+      return '<span class="line">' + variants.join('') + '</span>';
+    }).join('');
+    result.steps = result.replacements.length + 2;
+    setMacroStep(result, result.step, false);
   }
 
   // Pre-warm the WASM compiler worker immediately so pawncc.wasm is loaded

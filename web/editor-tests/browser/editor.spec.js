@@ -16,7 +16,7 @@ test('CM6 editing, diagnostics, folding, keymaps, compilation, and output panels
 
   await page.locator('#compile-macros').click();
   await expect(page.locator('.macro-stepper')).toBeVisible({timeout: 20000});
-  await expect(page.locator('.compiler-output-lst .repl-line').first()).toBeVisible();
+  await expect(page.locator('.compiler-output-macros .repl-line').first()).toBeVisible();
 
   await page.evaluate(code => window.PPG.setCurrentCode(code), simpleProgram);
   for (const [button, output, token] of [['#compile-lst', '.compiler-output-lst', '.cm-keyword'], ['#compile-asm', '.compiler-output-asm', '.cm-atom']]) {
@@ -94,4 +94,206 @@ test('document changes synchronise across tabs using the application save keys',
   await other.evaluate(() => window.PPG.setCurrentCode(window.PPG.getCurrentCode() + '// synced\n'));
   await page.waitForFunction(() => window.PPG.getCurrentCode().endsWith('// synced\n'));
   await other.close();
+});
+
+test('workspace navigation, mobile documents, and output resizing stay usable', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await page.goto('/');
+  const services = page.getByRole('navigation', {name: 'open.mp services'});
+  await services.getByRole('button').click();
+  await expect(services.getByRole('link', {name: 'Pawndex'})).toHaveAttribute('href', 'https://packages.open.mp/');
+  await page.keyboard.press('Escape');
+
+  const output = page.locator('.output');
+  await page.getByRole('button', {name: 'Expand output'}).click();
+  const initial = await output.boundingBox();
+  const grip = await output.locator('.separator').boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - 60);
+  await page.mouse.up();
+  await expect(output).toHaveCSS('height', `${initial.height + 60}px`);
+  await page.reload();
+  await page.getByRole('button', {name: 'Expand output'}).click();
+  await expect(output).toHaveCSS('height', `${initial.height + 60}px`);
+
+  await page.setViewportSize({width: 320, height: 480});
+  await expect(page.locator('.sidebar')).toBeHidden();
+  const sidebarToggle = page.getByRole('button', {name: 'Toggle sidebar'});
+  await sidebarToggle.click();
+  await expect(page.getByRole('link', {name: 'New document'})).toBeInViewport();
+  await expect(page.getByRole('button', {name: 'Close documents'})).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('dialog', {name: 'Documents'}).getByRole('button', {name: 'Delete document'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await expect(sidebarToggle).toBeFocused();
+  const install = page.locator('#install-app');
+  await install.evaluate(button => { button.hidden = false; });
+  await expect(install).toBeInViewport({ratio: 1});
+  await expect(page.locator('#run')).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Editor keymap'})).toBeInViewport({ratio: 1});
+  const compilerMenu = page.getByRole('button', {name: 'Compiler outputs'});
+  await expect(compilerMenu).toBeInViewport({ratio: 1});
+  const macroAction = page.getByRole('button', {name: 'Show macro expansions'});
+  await expect(macroAction).toBeHidden();
+  await compilerMenu.click();
+  await expect(macroAction).toBeInViewport({ratio: 1});
+  await macroAction.click();
+  await expect(page.getByRole('tab', {name: 'Macros'})).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.status-bar')).toBeInViewport({ratio: 1});
+  expect((await page.locator('.editor').boundingBox()).height).toBeGreaterThanOrEqual(100);
+});
+
+test('results survive tool and document changes, and diagnostics navigate to the matching source', async ({page}) => {
+  await page.goto('/');
+  await page.locator('#run').click();
+  await expect(page.locator('.program-output')).toContainText('Hello, world!');
+  await page.locator('#compile-lst').click();
+  const listing = page.locator('.compiler-output-lst');
+  await expect(listing).not.toBeEmpty();
+  const listingText = await listing.textContent();
+  const listingScroller = page.locator('#panel-lst .scroller');
+  await listingScroller.evaluate(element => { element.scrollTop = 120; });
+
+  await page.locator('#compile-macros').click();
+  await expect(page.locator('.macro-stepper')).toBeVisible();
+  await expect(page.locator('#panel-macros .output-gutter')).toContainText('2');
+  await page.getByRole('tab', {name: 'Output'}).click();
+  await expect(page.locator('.program-output')).toContainText('Hello, world!');
+  await expect(page.locator('.macro-stepper')).toBeHidden();
+  await page.getByRole('tab', {name: 'LST'}).click();
+  expect(await listing.textContent() === listingText).toBe(true);
+  expect(await listingScroller.evaluate(element => element.scrollTop)).toBe(120);
+
+  await page.locator('.new-doc').click();
+  await page.locator('#new-doc-name').fill('broken');
+  await page.locator('#new-doc-confirm').click();
+  await expect(page.locator('.program-output')).toBeEmpty();
+  await page.evaluate(() => window.PPG.setCurrentCode('main() {\n    unknown_function();\n}'));
+  await page.locator('#compile-asm').click();
+  await expect(page.getByRole('tab', {name: /Build/})).toHaveAttribute('aria-selected', 'true');
+  const diagnostic = page.getByRole('button', {name: /input.p:2.*unknown_function/});
+  await diagnostic.click();
+  await expect(page.getByRole('textbox', {name: 'Pawn source code'})).toBeFocused();
+  await expect(page.locator('.cm-activeLine')).toContainText('unknown_function');
+  await expect(page.locator('.compiler-output')).toContainText('unknown_function');
+  await page.evaluate(() => window.PPG.setCurrentCode('main() {}'));
+  await expect(diagnostic).toBeDisabled();
+  await expect(page.locator('#panel-build .result-note')).toHaveText('Result from an earlier edit');
+  await page.getByRole('link', {name: 'demo'}).click();
+  expect(await listing.textContent() === listingText).toBe(true);
+});
+
+test('output collapse, keyboard resizing, and result tabs work on a phone', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await expect(page.getByRole('button', {name: 'Expand output'})).toBeVisible();
+  await expect(page.locator('.output-gutter').first()).toBeEmpty();
+  await page.locator('#run').click();
+  await expect(page.locator('.program-output')).toContainText('Hello, world!');
+  const resize = page.getByRole('separator', {name: 'Resize output'});
+  const output = page.locator('.output');
+  const initial = await output.boundingBox();
+  await resize.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(output).toHaveCSS('height', `${initial.height + 24}px`);
+  await page.getByRole('button', {name: 'Collapse output'}).click();
+  await expect(page.locator('.program-output')).toBeHidden();
+
+  const outputTab = page.getByRole('tab', {name: 'Output'});
+  await outputTab.focus();
+  await page.keyboard.press('ArrowRight');
+  const build = page.getByRole('tab', {name: /Build/});
+  await expect(build).toBeFocused();
+  await expect(build).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', {name: /Build/})).toBeVisible();
+  await expect(output).toHaveCSS('height', `${initial.height + 24}px`);
+});
+
+async function pauseRunner(page) {
+  await page.addInitScript(() => {
+    const Worker = window.Worker;
+    window.Worker = function(url, options) {
+      if (url !== '/js/pawn-runner-worker.js') return new Worker(url, options);
+      return {
+        postMessage({id}) {
+          window.finishPawnRun = () => this.onmessage({data: {id, exitCode: 0, stdout: 'Run finished'}});
+        }
+      };
+    };
+  });
+}
+
+test('a running program can finish while another compiler result is open', async ({page}) => {
+  await pauseRunner(page);
+  await page.goto('/');
+  await page.locator('#run').click();
+  await expect(page.locator('#compile-status')).toHaveText('Running…');
+  await page.locator('#compile-asm').click();
+  const assembly = page.getByRole('tab', {name: 'ASM'});
+  await expect(assembly).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => window.finishPawnRun());
+  await expect(page.locator('.program-output')).toHaveText('Run finished');
+  await expect(assembly).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', {name: 'Output'}).click();
+  await expect(page.locator('.program-output')).toBeVisible();
+});
+
+test('finished runs respect an explicit collapse and retain their historical status', async ({page}) => {
+  await pauseRunner(page);
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Expand output'}).click();
+  await page.locator('#run').click();
+  const status = page.locator('#compile-status');
+  await expect(status).toHaveText('Running…');
+  await page.getByRole('button', {name: 'Collapse output'}).click();
+  await page.evaluate(() => window.finishPawnRun());
+  await expect(status).toHaveText('Done');
+  await expect(page.getByRole('button', {name: 'Expand output'})).toBeVisible();
+  await expect(page.locator('.program-output')).toBeHidden();
+
+  await page.evaluate(() => window.PPG.setCurrentCode('main() { unknown_function(); }'));
+  await page.locator('#compile').click();
+  await expect(status).toHaveText('1 error(s)');
+  await page.getByRole('tab', {name: 'Output'}).click();
+  await expect(status).toHaveText('1 error(s)');
+  await expect(page.locator('#panel-output .result-note')).toContainText('Done');
+  await expect(page.locator('.program-output')).toHaveText('Run finished');
+});
+
+test('short viewports retain editing space and let users open results on demand', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 230});
+  await page.goto('/');
+  await page.locator('#run').click();
+  await expect(page.locator('#compile-status')).toHaveText('Done');
+  const toggle = page.locator('.output-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const editor = page.locator('.editor');
+  expect((await editor.boundingBox()).height).toBeGreaterThanOrEqual(70);
+  await toggle.click();
+  await expect(page.locator('.program-output')).toContainText('Hello, world!');
+  const output = await page.locator('.output').boundingBox();
+  const status = await page.locator('.status-bar').boundingBox();
+  expect(output.y + output.height).toBeLessThanOrEqual(status.y);
+  await toggle.click();
+  await expect(editor).toBeInViewport();
+});
+
+test('compiler menu resets when widening and Macros retains readable minimum height', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  const compilerMenu = page.getByRole('button', {name: 'Compiler outputs'});
+  await compilerMenu.click();
+  await expect(compilerMenu).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({width: 1000, height: 800});
+  await expect(page.locator('#compiler-menu')).toHaveAttribute('aria-expanded', 'false');
+  const macroAction = page.locator('#compile-macros');
+  expect((await macroAction.boundingBox()).y).toBe((await page.locator('#run').boundingBox()).y);
+  await macroAction.click();
+  await expect(page.locator('.macro-stepper')).toBeVisible();
+  await page.getByRole('separator', {name: 'Resize output'}).focus();
+  await page.keyboard.press('Home');
+  const listing = page.locator('#panel-macros .scroller');
+  expect((await listing.boundingBox()).height).toBeGreaterThanOrEqual(84);
 });
