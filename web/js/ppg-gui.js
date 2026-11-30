@@ -4,14 +4,23 @@ window.PPG = (function (self) {
   var $app = $('.app');
   var navbar = $app.children('.app-navbar')[0];
   var toolbar = $app.children('.toolbar')[0];
-  var combinedTopbar = window.matchMedia('(min-width: 1200px)');
+  var services = navbar.querySelector('nav');
+  var toolbarRight = toolbar.querySelector('.toolbar-right');
+  var combinedTopbar = window.matchMedia('(min-width: 940px)');
+  var compilerMenuBreakpoint = window.matchMedia('(min-width: 821px)');
 
   function placeToolbar() {
-    var focused = toolbar.contains(document.activeElement) ? document.activeElement : null;
-    if (combinedTopbar.matches) navbar.insertBefore(toolbar, navbar.querySelector('nav'));
-    else navbar.after(toolbar);
+    var active = document.activeElement;
+    var focused = navbar.contains(active) || toolbar.contains(active) ? active : null;
+    var servicesHost = combinedTopbar.matches ? toolbarRight : navbar;
+    if (services.parentElement !== servicesHost) servicesHost.append(services);
+    if (combinedTopbar.matches) {
+      if (toolbar.parentElement !== navbar) navbar.append(toolbar);
+    } else if (navbar.nextElementSibling !== toolbar) {
+      navbar.after(toolbar);
+    }
     $app.toggleClass('combined-topbar', combinedTopbar.matches);
-    if (focused) focused.focus({preventScroll: true});
+    if (focused && document.activeElement !== focused) focused.focus({preventScroll: true});
     self.updateEditorSize?.();
   }
 
@@ -40,7 +49,6 @@ window.PPG = (function (self) {
   var expandedOutputWidth = Number(localStorage.outputWidth);
   var workspace = output.parentElement;
   var compilerMenu = document.getElementById('compiler-menu');
-  var compilerMenuBreakpoint = window.matchMedia('(min-width: 821px)');
   var collapseRevision = 0;
   var desktop = window.matchMedia('(min-width: 768px)');
   var expandedOutputHeight = Number(localStorage.outputHeight) || Math.round(window.innerHeight * 0.24);

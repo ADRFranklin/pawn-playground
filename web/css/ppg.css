@@ -127,6 +127,7 @@ a {
   position: relative;
   flex: 1;
   min-width: 0;
+  padding-inline: 0;
 }
 
 .combined-topbar .app-navbar .toolbar::before {
@@ -139,12 +140,19 @@ a {
   pointer-events: none;
 }
 
-.combined-topbar .app-navbar .toolbar-btn {
-  min-height: 34px;
+@media (min-width: 940px) and (width < 1080px) {
+  .toolbar-right > .toolbar-btn {
+    justify-content: center;
+    min-width: 34px;
+    padding-inline: 8px;
+  }
+
+  .toolbar-right > .toolbar-btn .btn-label {
+    display: none;
+  }
 }
 
-.combined-topbar .app-brand,
-.combined-topbar .app-navbar nav {
+.app-brand {
   flex-shrink: 0;
 }
 
@@ -393,6 +401,10 @@ a {
 .toolbar-btn-quiet[aria-expanded="true"] {
   background: var(--btn-bg);
   color: var(--text);
+}
+
+#sidebar-toggle[aria-expanded="true"]:not(:hover):not(:active) {
+  background: transparent;
 }
 
 .toolbar-btn:disabled,
@@ -1699,12 +1711,6 @@ a:focus-visible,
   color: var(--bg);
 }
 
-@media (max-width: 389px) {
-  #compiler-menu .btn-label {
-    display: none;
-  }
-}
-
 @media (max-width: 440px) {
   .result-tools:has(.result-search:not([hidden])) .copy-result span {
     display: none;
@@ -1758,6 +1764,21 @@ a:focus-visible,
 }
 
 @media (min-width: 821px) {
+  .toolbar {
+    padding-inline: 4px;
+  }
+
+  .toolbar .toolbar-btn {
+    min-height: 34px;
+  }
+
+  .toolbar-right nav {
+    flex-shrink: 0;
+    border-inline-start: 1px solid var(--border);
+    margin-inline-start: 4px;
+    padding-inline-start: 8px;
+  }
+
   .toolbar-compiler .compiler-menu-toggle {
     display: none;
   }
@@ -1817,7 +1838,9 @@ a:focus-visible,
     min-width: 36px;
     padding-inline: 8px;
   }
+}
 
+@media (width < 480px) {
   .toolbar-right .btn-label {
     display: none;
   }
@@ -1837,7 +1860,7 @@ a:focus-visible,
   }
 }
 
-@media (max-width: 360px) {
+@media (width < 390px) {
   .toolbar,
   .toolbar-left,
   .toolbar-right {
@@ -1849,7 +1872,13 @@ a:focus-visible,
     padding-inline: 6px;
   }
 
-  #compile .bi,
+  #compiler-menu .bi,
+  #compile .bi {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
   .output-tabs .output-tab .bi {
     display: none;
   }
