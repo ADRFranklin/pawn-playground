@@ -21,9 +21,9 @@ await Promise.all(Object.entries(vendors).map(([source, target]) =>
 
 const favicon = await readFile('web/favicon.svg');
 await Promise.all([192, 512, 180].map(size => sharp(favicon)
-  .resize(size, size).flatten({background: '#14171C'}).png().toFile(`web/icons/pawn-${size}.png`)));
+  .resize(size, size).flatten({background: '#1a1a1e'}).png().toFile(`web/icons/pawn-${size}.png`)));
 const inset = await sharp(favicon).resize(320, 320).png().toBuffer();
-await sharp({create: {width: 512, height: 512, channels: 4, background: '#14171C'}})
+await sharp({create: {width: 512, height: 512, channels: 4, background: '#1a1a1e'}})
   .composite([{input: inset, left: 96, top: 96}]).png().toFile('web/icons/pawn-maskable-512.png');
 
 const options = {
