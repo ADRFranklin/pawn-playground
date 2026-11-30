@@ -368,6 +368,18 @@ a {
   background: var(--btn-active);
 }
 
+.toolbar-btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+.toolbar-btn-quiet:hover:not(:disabled),
+.toolbar-btn-quiet[aria-expanded="true"] {
+  background: var(--btn-bg);
+  color: var(--text);
+}
+
 .toolbar-btn:disabled,
 .toolbar-btn[aria-disabled="true"] {
   opacity: 0.4;
@@ -509,6 +521,60 @@ a {
 
 .source-control:hover {
   background: var(--selection);
+}
+
+#source-actions-menu,
+.source-context:not(:has(#save-preview:not([hidden]), #return-diagnostic:not([hidden]))) {
+  display: none;
+}
+
+.source-context .dropdown-menu {
+  display: flex;
+  position: static;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.source-context .dropdown-item {
+  width: auto;
+  padding: 3px 6px;
+  font-size: inherit;
+}
+
+#save-preview {
+  background: var(--btn-bg);
+  color: var(--text);
+}
+
+#save-preview:hover {
+  background: var(--btn-hover);
+}
+
+@media (max-width: 479px) {
+  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) #source-actions-menu {
+    display: inline-flex;
+  }
+
+  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) .dropdown-menu {
+    display: none;
+    position: absolute;
+    min-width: max-content;
+    padding: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) .dropdown-menu.show {
+    display: block;
+  }
+
+  .source-context .dropdown-menu.show .dropdown-item {
+    width: 100%;
+    padding: 6px 10px;
+  }
 }
 
 .app .main .editor {
@@ -1046,7 +1112,7 @@ a {
   color: var(--text-muted);
 }
 
-.source-header:has(.editor-settings .dropdown-menu.show) {
+.source-header:has(.dropdown-menu.show) {
   z-index: 3;
 }
 
@@ -1181,13 +1247,38 @@ a {
   white-space: normal;
 }
 
+.output-tabs .output-tab {
+  position: relative;
+}
+
+.output-docked-right .output-tabs .output-tab {
+  padding-inline: 7px;
+  gap: 3px;
+}
+
+.output-tabs.tabs-scroll-start {
+  --tab-start: transparent;
+}
+
+.output-tabs.tabs-scroll-end {
+  --tab-end: transparent;
+}
+
+.output-tabs:is(.tabs-scroll-start, .tabs-scroll-end) {
+  mask-image: linear-gradient(to right, var(--tab-start, #000), #000 12px,
+    #000 calc(100% - 12px), var(--tab-end, #000));
+}
+
 .result-unread::after {
   content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 3px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  flex-shrink: 0;
   background: var(--accent);
+  pointer-events: none;
 }
 
 @media (min-width: 1100px) {
@@ -1223,7 +1314,7 @@ a {
   border-radius: 8px;
   background: var(--accent-err);
   color: #ffffff;
-  margin-left: 5px;
+  margin-left: 2px;
   line-height: 1;
   letter-spacing: 0;
 }

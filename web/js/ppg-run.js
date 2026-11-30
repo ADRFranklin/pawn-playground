@@ -7,6 +7,7 @@ window.PPG = (function (self) {
   var $app = $('.app');
   var $output = $app.find('.output');
   var $tabs = $output.find('[role="tab"]');
+  var tabStrip = $output.find('.output-tabs')[0];
   var $runButtons = $('#run,#compile,#compile-lst,#compile-asm,#compile-macros');
   var $status = $('#compile-status');
   var $buildBadge = $('#build-tab-badge');
@@ -91,6 +92,7 @@ window.PPG = (function (self) {
       if (!remainingIds.has(id) && id !== documentId) documents.delete(id);
     });
     if (nextId === documentId) {
+      updateDiagnosticNames();
       updateNotes();
       return;
     }
@@ -230,8 +232,8 @@ window.PPG = (function (self) {
       var failed = compiled.exitCode !== 0;
       var errors = diagnostics.filter(function(item) { return item.type !== 'warning'; }).length;
       var warnings = diagnostics.length - errors;
-      var status = failed ? (errors ? errors + ' error(s)' : 'Compile failed')
-        : warnings ? warnings + ' warning(s)' : 'OK';
+      var status = failed ? (errors ? formatCount(errors, 'error') : 'Compile failed')
+        : warnings ? formatCount(warnings, 'warning') : 'OK';
       var updated = ['build'];
       results.build = {
         source: source,
@@ -346,6 +348,18 @@ window.PPG = (function (self) {
       $(this).attr('aria-disabled', unavailable ? 'true' : null);
     });
   }
+
+  function formatCount(count, word) {
+    return count + ' ' + word + (count === 1 ? '' : 's');
+  }
+
+  function updateTabOverflow() {
+    tabStrip.classList.toggle('tabs-scroll-start', tabStrip.scrollLeft > 1);
+    tabStrip.classList.toggle('tabs-scroll-end', tabStrip.scrollWidth - tabStrip.clientWidth - tabStrip.scrollLeft > 1);
+  }
+
+  tabStrip.addEventListener('scroll', updateTabOverflow);
+  new ResizeObserver(updateTabOverflow).observe(tabStrip);
 
   function updateResultIndicators() {
     var results = resultsFor(documentId);
@@ -668,6 +682,7 @@ window.PPG = (function (self) {
     var count = build && (build.errors || build.warnings);
     $buildBadge.text(count || '').toggleClass('visible', !!count)
       .toggleClass('tab-badge-warn', !!count && !build.errors);
+    updateTabOverflow();
     var status = results.latestAction;
     $status.removeClass('ok err warn').addClass(status ? status.tone : 'ok')
       .text(status ? status.status : 'ready');
@@ -726,10 +741,14 @@ window.PPG = (function (self) {
     if (!result) return;
     var lineCount = result.source.split('\n').length;
     result.diagnostics.forEach(function(item) {
-      var label = item.file.replace(/^\//, '') + ':' + item.line + ' · ' + item.type + ' · ' + item.message;
+      var location = item.file.replace(/^\//, '') + ':' + item.line;
+      var detail = ' · ' + item.type + ' · ' + item.message;
       var $entry = $('<li/>').appendTo($list);
       if (isSourceDiagnostic(item, lineCount)) {
-        $('<button type="button"/>').text(label).on('click', function() {
+        var $button = $('<button type="button"/>')
+          .append($('<span class="diagnostic-source"/>').attr('data-line', item.line))
+          .append(document.createTextNode(detail));
+        $button.on('click', function() {
           if (result.source !== self.getCurrentCode()) return;
           if ($output.hasClass('output-overlay')) {
             saveScroll();
@@ -739,8 +758,15 @@ window.PPG = (function (self) {
           self.goToSourceLine(item.line);
         }).appendTo($entry);
       } else {
-        $entry.text(label);
+        $entry.text(location + detail);
       }
+    });
+    updateDiagnosticNames();
+  }
+
+  function updateDiagnosticNames() {
+    $output.find('.diagnostic-source').each(function() {
+      this.textContent = self.getCurrentDocumentName() + ':' + this.dataset.line;
     });
   }
 

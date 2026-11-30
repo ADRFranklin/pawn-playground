@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/icons/pawn-180.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/ppg.css?v=18">
+  <link rel="stylesheet" href="/css/ppg.css?v=19">
 </head>
 
 <body>
@@ -23,7 +23,7 @@
         <span>Pawn Playground</span>
       </div>
       <nav class="dropdown" aria-label="open.mp services">
-        <button type="button" class="btn btn-sm toolbar-btn dropdown-toggle" data-bs-toggle="dropdown"
+        <button type="button" class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-toggle" data-bs-toggle="dropdown"
           aria-expanded="false">open.mp</button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><a class="dropdown-item" href="https://open.mp/">Open Multiplayer</a></li>
@@ -35,7 +35,7 @@
     </header>
     <div class="toolbar">
       <div class="toolbar-left">
-        <button class="btn btn-sm toolbar-btn" id="sidebar-toggle" title="Toggle sidebar"
+        <button class="btn btn-sm toolbar-btn toolbar-btn-quiet" id="sidebar-toggle" title="Toggle sidebar"
           aria-label="Toggle sidebar" aria-controls="documents-sidebar" aria-expanded="false">
           <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
         </button>
@@ -47,27 +47,27 @@
         </button>
       </div>
       <div class="toolbar-compiler dropdown">
-        <button class="btn btn-sm toolbar-btn compiler-menu-toggle" id="compiler-menu" type="button"
+        <button class="btn btn-sm toolbar-btn toolbar-btn-quiet compiler-menu-toggle" id="compiler-menu" type="button"
           data-bs-toggle="dropdown" aria-label="Compiler outputs" aria-expanded="false">
           <i class="bi bi-three-dots" aria-hidden="true"></i><span class="btn-label"> Outputs</span>
         </button>
         <div class="dropdown-menu" aria-labelledby="compiler-menu">
-          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-lst" aria-label="Generate LST output" title="Generate LST output (Alt+Shift+L)">
+          <button class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-item" id="compile-lst" aria-label="Generate LST output" title="Generate LST output (Alt+Shift+L)">
             <i class="bi bi-list-columns-reverse" aria-hidden="true"></i><span class="btn-label"> LST</span>
           </button>
-          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-asm" aria-label="Generate ASM output" title="Generate ASM output (Alt+Shift+A)">
+          <button class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-item" id="compile-asm" aria-label="Generate ASM output" title="Generate ASM output (Alt+Shift+A)">
             <i class="bi bi-box" aria-hidden="true"></i><span class="btn-label"> ASM</span>
           </button>
-          <button class="btn btn-sm toolbar-btn dropdown-item" id="compile-macros" aria-label="Show macro expansions" title="Show macro expansions (Alt+Shift+M)">
+          <button class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-item" id="compile-macros" aria-label="Show macro expansions" title="Show macro expansions (Alt+Shift+M)">
             <i class="bi bi-braces" aria-hidden="true"></i><span class="btn-label"> Macros</span>
           </button>
         </div>
       </div>
       <div class="toolbar-right">
-        <button class="btn btn-sm toolbar-btn" id="install-app" aria-label="Install Pawn Playground" hidden title="Install Pawn Playground">
+        <button class="btn btn-sm toolbar-btn toolbar-btn-quiet" id="install-app" aria-label="Install Pawn Playground" hidden title="Install Pawn Playground">
           <i class="bi bi-download" aria-hidden="true"></i><span class="btn-label"> Install</span>
         </button>
-        <button class="btn btn-sm toolbar-btn" id="share-btn" aria-label="Share code via link" title="Share code via link">
+        <button class="btn btn-sm toolbar-btn toolbar-btn-quiet" id="share-btn" aria-label="Share code via link" title="Share code via link">
           <i class="bi bi-link-45deg" aria-hidden="true"></i><span class="btn-label"> Share</span>
         </button>
       </div>
@@ -114,8 +114,16 @@
                 <button class="dropdown-item" type="button" data-keymap="sublime">Sublime</button>
               </div>
             </div>
-            <button id="save-preview" class="source-control" type="button" hidden>Save as document</button>
-            <button id="return-diagnostic" class="source-control" type="button" hidden>Back to diagnostic</button>
+            <div class="dropdown source-context">
+              <button id="source-actions-menu" class="source-control" type="button" data-bs-toggle="dropdown"
+                aria-label="Document actions" title="Document actions" aria-expanded="false">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end" aria-labelledby="source-actions-menu">
+                <button id="save-preview" class="source-control dropdown-item" type="button" hidden>Save as document</button>
+                <button id="return-diagnostic" class="source-control dropdown-item" type="button" hidden>Back to diagnostic</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="editor"></div>
@@ -316,7 +324,7 @@
   <script src="/vendor/bootstrap.bundle.min.js"></script>
 
   <script src="/js/ppg-gui.js"></script>
-  <script src="/js/ppg-editor.bundle.js?v=9"></script>
+  <script src="/js/ppg-editor.bundle.js?v=10"></script>
   <script src="/js/ppg-run.js"></script>
   <script src="/js/ppg-share.js"></script>
   <script src="/js/ppg-pwa.js"></script>

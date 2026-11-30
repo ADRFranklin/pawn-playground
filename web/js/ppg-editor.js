@@ -601,6 +601,7 @@ window.PPG = (function (self) {
           if (!name || !doc || doc.name === name) return;
           doc.name = name;
           syncDocumentList();
+          $app.trigger('documentChanged');
           saveDocuments();
         }, docs[index]);
         break;
@@ -654,6 +655,13 @@ window.PPG = (function (self) {
   self.openSharedPreview = function(code) {
     createDocument('Shared snippet', code, true);
   };
+  window.matchMedia('(max-width: 479px)').addEventListener('change', function(event) {
+    if (event.matches) return;
+    const trigger = document.getElementById('source-actions-menu');
+    const hadFocus = document.activeElement === trigger;
+    bootstrap.Dropdown.getInstance(trigger)?.hide();
+    if (hadFocus) trigger.parentElement.querySelector('.dropdown-item:not([hidden])')?.focus();
+  });
   $('#save-preview').on('click', function() {
     var preview = docs[activeDoc];
     if (!preview.preview) return;
@@ -662,11 +670,13 @@ window.PPG = (function (self) {
       preview.name = name;
       preview.preview = false;
       syncDocumentList();
+      $app.trigger('documentChanged');
       saveDocuments();
       if (location.pathname.startsWith('/s/')) history.replaceState(null, '', '/');
     });
   });
   self.getCurrentDocumentId = function() { return docs[activeDoc].uid; };
+  self.getCurrentDocumentName = function() { return docs[activeDoc].name; };
   self.getDocumentIds = function() { return docs.slice(1).map(doc => doc.uid); };
   self.goToSourceLine = function(number) {
     const line = view.state.doc.line(number);

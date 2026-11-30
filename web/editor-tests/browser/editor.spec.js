@@ -173,7 +173,7 @@ test('results survive tool and document changes, and diagnostics navigate to the
   await page.evaluate(() => window.PPG.setCurrentCode('main() {\n    unknown_function();\n}'));
   await page.locator('#compile-asm').click();
   await expect(page.getByRole('tab', {name: /Build/})).toHaveAttribute('aria-selected', 'true');
-  const diagnostic = page.getByRole('button', {name: /input.p:2.*unknown_function/});
+  const diagnostic = page.getByRole('button', {name: /broken:2.*unknown_function/});
   await diagnostic.click();
   await expect(page.getByRole('textbox', {name: 'Pawn source code'})).toBeFocused();
   await expect(page.locator('.cm-activeLine')).toContainText('unknown_function');
@@ -255,9 +255,9 @@ test('finished runs respect an explicit collapse and retain their historical sta
 
   await page.evaluate(() => window.PPG.setCurrentCode('main() { unknown_function(); }'));
   await page.locator('#compile').click();
-  await expect(status).toHaveText('1 error(s)');
+  await expect(status).toHaveText('1 error');
   await page.getByRole('tab', {name: 'Output'}).click();
-  await expect(status).toHaveText('1 error(s)');
+  await expect(status).toHaveText('1 error');
   await expect(page.locator('#panel-output .result-note')).toContainText('Done');
   await expect(page.locator('.program-output')).toHaveText('Run finished');
 });
@@ -354,9 +354,9 @@ test('jumping from an overlay reveals the source and returns to the same diagnos
   await page.goto('/');
   await page.evaluate(() => window.PPG.setCurrentCode(['main() {', '  unknown_function();', '}'].join('\n')));
   await page.locator('#compile').click();
-  await expect(page.locator('#compile-status')).toHaveText('1 error(s)');
+  await expect(page.locator('#compile-status')).toHaveText('1 error');
   await page.getByRole('tab', {name: /Build/}).click();
-  const diagnostic = page.getByRole('button', {name: /input.p:2.*unknown_function/});
+  const diagnostic = page.getByRole('button', {name: /demo:2.*unknown_function/});
   await diagnostic.click();
   await expect(page.getByRole('button', {name: 'Expand output'})).toBeVisible();
   await expect(page.locator('.cm-activeLine')).toContainText('unknown_function');
@@ -777,4 +777,56 @@ test('Shortcuts keeps key combinations together on desktop and scrolls on short 
   await sublime.scrollIntoViewIfNeeded();
   await sublime.click();
   await expect(page.getByRole('button', {name: 'Editor settings'})).toBeFocused();
+});
+
+test('a short phone keeps the shared document name visible with both contextual actions', async ({browser, baseURL}) => {
+  const context = await browser.newContext({viewport: {width: 320, height: 230}, serviceWorkers: 'block'});
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/share/compact-actions', route => route.fulfill({
+      json: {code: ['main() {', '  unknown_function();', '}'].join('\n')}
+    }));
+    await page.goto(baseURL + '/s/compact-actions');
+    const filename = page.getByRole('button', {name: 'Shared snippet'});
+    await expect(filename).toBeVisible();
+    await page.locator('#compile').click();
+    await expect(page.locator('#compile-status')).toHaveText('1 error');
+    await page.getByRole('tab', {name: /Build/}).click();
+    const diagnostic = page.getByRole('button', {name: /Shared snippet:2.*unknown_function/});
+    await diagnostic.click();
+    expect(await filename.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const actions = page.getByRole('button', {name: 'Document actions'});
+    await expect(actions).toBeInViewport({ratio: 1});
+    await actions.click();
+    const save = page.getByRole('button', {name: 'Save as document'});
+    await expect(save).toBeVisible();
+    await page.setViewportSize({width: 520, height: 230});
+    await expect(save).toBeInViewport({ratio: 1});
+    await page.setViewportSize({width: 390, height: 230});
+    expect(await filename.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await actions.click();
+    await page.getByRole('button', {name: 'Back to diagnostic'}).click();
+    await expect(diagnostic).toBeFocused();
+    await page.getByText('Raw log', {exact: true}).click();
+    await expect(page.locator('.compiler-output')).toContainText('/input.p(2)');
+  } finally {
+    await context.close();
+  }
+});
+
+test('unread markers leave result tab widths unchanged in the narrow right dock', async ({page}) => {
+  await page.setViewportSize({width: 1100, height: 780});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Dock output right'}).click();
+  await page.getByRole('separator', {name: 'Resize output'}).focus();
+  await page.keyboard.press('Home');
+  await page.evaluate(() => window.PPG.setCurrentCode('main() { unknown_function(); }'));
+  await page.locator('#compile').click();
+  await expect(page.locator('#compile-status')).toHaveText('1 error');
+  const strip = page.locator('.output-tabs');
+  const dimensions = () => strip.evaluate(element => [element.clientWidth, element.scrollWidth]);
+  const before = await dimensions();
+  await strip.locator('[role="tab"]').evaluateAll(tabs => tabs.forEach(tab => tab.classList.add('result-unread')));
+  expect(await dimensions()).toEqual(before);
+  await expect(page.getByRole('tab', {name: 'Macros'})).toBeInViewport({ratio: 1});
 });
