@@ -6,7 +6,11 @@
     "build": "node scripts/build-web.mjs",
     "watch": "node scripts/build-web.mjs --watch",
     "test": "node --test web/editor-tests/*.test.js",
-    "test:browser": "npm run build && playwright test"
+    "test:browser": "npm run build && playwright test",
+    "fmt": "prettier --write eslint.config.js playwright.config.js scripts web/js web/css web/index.html web/embed.html web/editor-tests .prettierrc.json",
+    "fmt:check": "prettier --check eslint.config.js playwright.config.js scripts web/js web/css web/index.html web/embed.html web/editor-tests .prettierrc.json",
+    "lint": "eslint .",
+    "test:types": "tsc --strict --noEmit --module nodenext --lib DOM,ES2022 web/editor-tests/fixtures/sdk-types.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
@@ -26,11 +30,17 @@
     "jquery": "3.7.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "^1.64.0",
     "esbuild": "^0.28.2",
-    "sharp": "^0.35.5"
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "sharp": "^0.35.5",
+    "typescript": "5.9.3"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.13.0 || >=24.0.0"
   }
 }

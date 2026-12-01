@@ -2,27 +2,26 @@ version: '2'
 
 linters:
   enable:
-    - errcheck
-    - gosimple
-    - govet
-    - ineffassign
-    - staticcheck
-    - unused
-    - gofumpt
+    - bodyclose
     - godot
     - misspell
-    - noctx
-    - bodyclose
     - nilerr
+    - noctx
+    - revive
+  settings:
+    godot:
+      scope: declarations
+    revive:
+      rules:
+        - name: unused-parameter
 
-linters-settings:
-  gofumpt:
-    extra-rules: true
-  godot:
-    scope: declarations
-
-issues:
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - errcheck
+formatters:
+  exclusions:
+    paths:
+      - '(^|/)node_modules/'
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      extra-rules: true

@@ -1,0 +1,9 @@
+# Web build output and third-party assets.
+web/icons/
+web/vendor/
+web/sw.js
+web/js/*.bundle.js
+web/wasm/*.js
+node_modules/
+playwright-report/
+test-results/

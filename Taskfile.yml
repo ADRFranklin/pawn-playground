@@ -3,7 +3,8 @@ version: '3'
 
 vars:
   BINARY: server
-  COMPILER_SRC: '{{.COMPILER_SRC | default "/tmp/omp-compiler"}}'
+  GOLANGCI_LINT_VERSION: v2.12.2
+  GO_PACKAGES: ./cmd/... ./internal/... ./web/...
 
 tasks:
   default:
@@ -20,6 +21,18 @@ tasks:
       - package.json
       - package-lock.json
       - web/js/ppg-editor.js
+      - web/js/ppg-embed.js
+      - web/js/ppg-embed-config.js
+      - web/js/ppg-embed-entry.js
+      - web/js/ppg-embed-protocol.js
+      - web/js/ppg-sdk.js
+      - web/js/ppg-sdk.d.ts
+      - web/js/ppg-import.js
+      - web/js/ppg-payload.js
+      - web/js/ppg-handoff.js
+      - web/js/ppg-pawn-editor.js
+      - web/js/ppg-execution.js
+      - web/js/pawn-worker-output.js
       - web/js/ppg-editor-state.js
       - web/js/ppg-editor-theme.js
       - web/js/ppg-language.js
@@ -32,6 +45,7 @@ tasks:
       - scripts/*.mjs
       - scripts/service-worker.js
       - web/index.html
+      - web/embed.html
       - web/favicon.svg
       - web/manifest.json
       - web/css/*.css
@@ -41,6 +55,8 @@ tasks:
     generates:
       - node_modules/.package-lock.json
       - web/js/ppg-editor.bundle.js
+      - web/js/ppg-embed.bundle.js
+      - web/js/ppg-sdk.bundle.js
       - web/sw.js
       - web/vendor/jquery.min.js
       - web/vendor/bootstrap.min.css
@@ -64,6 +80,7 @@ tasks:
       - 'web/**/*.html'
       - 'web/**/*.css'
       - 'web/**/*.js'
+      - 'web/**/*.d.ts'
       - 'web/wasm/*.wasm'
       - 'web/wasm/*.data'
     generates:
@@ -80,7 +97,7 @@ tasks:
     deps: [editor]
     cmds:
       - npm test
-      - CGO_ENABLED=1 go test -v -race -timeout 30s ./...
+      - CGO_ENABLED=1 go test -v -race -timeout 30s {{.GO_PACKAGES}}
 
   test:browser:
     desc: Run editor browser tests (requires Playwright Chromium)
@@ -92,23 +109,62 @@ tasks:
     desc: Run tests and generate HTML coverage report
     deps: [editor]
     cmds:
-      - CGO_ENABLED=1 go test -coverprofile=coverage.out ./...
+      - CGO_ENABLED=1 go test -coverprofile=coverage.out {{.GO_PACKAGES}}
       - go tool cover -html=coverage.out -o coverage.html
 
-  lint:
-    desc: Run golangci-lint
+  tools:go:
+    desc: Install the pinned Go quality tool
     cmds:
-      - golangci-lint run ./...
+      - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+
+  go-quality-version:
+    internal: true
+    preconditions:
+      - sh: test "$(golangci-lint version --short)" = "{{.GOLANGCI_LINT_VERSION}}"
+        msg: Run task tools:go and put Go's bin directory on PATH.
+
+  lint:
+    desc: Run Go and JavaScript linters
+    deps: [go-quality-version]
+    cmds:
+      - golangci-lint run {{.GO_PACKAGES}}
+      - npm run lint
 
   fmt:
-    desc: Format Go source files with gofumpt
+    desc: Format handwritten Go and frontend files
+    deps: [go-quality-version]
     cmds:
-      - gofumpt -w .
+      - golangci-lint fmt
+      - npm run fmt
+
+  fmt:check:
+    desc: Check formatting without changing files
+    deps: [go-quality-version]
+    cmds:
+      - |
+        diff=$(golangci-lint fmt --diff) || exit 1
+        if [ -n "$diff" ]; then
+          printf '%s\n' "$diff"
+          exit 1
+        fi
+      - npm run fmt:check
+
+  check:
+    desc: Verify formatting, linting, types, builds, and tests
+    deps: [editor]
+    cmds:
+      - task: fmt:check
+      - task: lint
+      - npm run test:types
+      - task: test
+      - task: vet
+      - task: build
+      - task: test:browser
 
   vet:
     desc: Run go vet
     cmds:
-      - go vet ./...
+      - go vet {{.GO_PACKAGES}}
 
   tidy:
     desc: Tidy and verify Go module dependencies
