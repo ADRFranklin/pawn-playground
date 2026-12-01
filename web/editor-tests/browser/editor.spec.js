@@ -430,9 +430,9 @@ test('compiler menu resets when widening and Macros retains readable minimum hei
     'false',
   );
   const macroAction = page.locator('#compile-macros');
-  expect((await macroAction.boundingBox()).y).toBe(
-    (await page.locator('#run').boundingBox()).y,
-  );
+  const macroBox = await macroAction.boundingBox();
+  const runBox = await page.locator('#run').boundingBox();
+  expect(macroBox.y + macroBox.height / 2).toBe(runBox.y + runBox.height / 2);
   await macroAction.click();
   await expect(page.locator('.macro-stepper')).toBeVisible();
   await page.getByRole('separator', { name: 'Resize output' }).focus();
@@ -1167,7 +1167,10 @@ test('the topbar fits with Install visible and preserves keyboard focus across l
   expect((await service.boundingBox()).y).toBeLessThan(
     (await share.boundingBox()).y,
   );
-  expect((await share.boundingBox()).y).toBe(stackedRun.y);
+  const stackedShare = await share.boundingBox();
+  expect(stackedShare.y + stackedShare.height / 2).toBe(
+    stackedRun.y + stackedRun.height / 2,
+  );
   await run.focus();
   await page.setViewportSize({ width: 940, height: 800 });
   await expect(

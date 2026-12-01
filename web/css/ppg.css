@@ -1019,6 +1019,20 @@ a {
   }
 }
 
+.toolbar .toolbar-btn:is(.toolbar-btn-run, .toolbar-btn-compile) {
+  min-height: 32px;
+}
+
+.toolbar-btn-compile {
+  background: var(--surface);
+  border-color: transparent;
+}
+
+.toolbar-btn-compile:hover:not(:disabled) {
+  background: var(--btn-bg);
+  border-color: transparent;
+}
+
 .toolbar-btn-run {
   background: var(--primary);
   color: #fff;
