@@ -876,8 +876,16 @@ test('listing numbers stay pinned and result search finds literal text and copie
   await expect(listing).not.toBeEmpty();
   const scroller = page.locator('#panel-lst .scroller');
   const gutter = page.locator('#panel-lst .output-gutter');
+  await expect(gutter).toBeVisible();
+  const lines = (await listing.textContent()).replace(/\n$/, '').split('\n');
+  const numbers = (await gutter.textContent()).split('\n');
+  expect(numbers).toEqual(lines.map((_, index) => String(index + 1)));
+  expect(
+    await gutter.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
   const initial = await gutter.boundingBox();
-  expect(initial.width).toBeGreaterThanOrEqual(58);
   await scroller.evaluate((element) => {
     element.scrollLeft = 160;
   });
