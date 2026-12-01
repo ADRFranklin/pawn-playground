@@ -181,13 +181,6 @@ test('workspace navigation, mobile documents, and output resizing stay usable', 
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const services = page.getByRole('navigation', { name: 'open.mp services' });
-  await services.getByRole('button').click();
-  await expect(
-    services.getByRole('link', { name: 'Packages' }),
-  ).toHaveAttribute('href', 'https://packages.open.mp/');
-  await page.keyboard.press('Escape');
-
   const output = page.locator('.output');
   await page.getByRole('button', { name: 'Expand output' }).click();
   const initial = await output.boundingBox();
@@ -1083,6 +1076,74 @@ test('the document picker filters and switches files while the desktop sidebar i
   await expect(trigger).toBeFocused();
 });
 
+test('open.mp services exposes the same links and keyboard behavior on desktop and mobile', async ({
+  page,
+}) => {
+  const trigger = page.getByRole('button', { name: 'open.mp services' });
+  const menu = page.getByRole('navigation', { name: 'open.mp services' });
+  const destinations = [
+    ['Main website', 'https://open.mp/'],
+    ['Documentation', 'https://open.mp/docs'],
+    ['Server browser', 'https://open.mp/servers'],
+    ['Packages', 'https://packages.open.mp/'],
+    ['Pawn Playground', 'https://code.open.mp/'],
+    ['Model Viewer', 'https://models.open.mp/'],
+    ['Forum', 'https://forum.open.mp/'],
+  ];
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const links = menu.getByRole('link');
+    await expect(links).toHaveCount(destinations.length);
+    for (const [index, [label, url]] of destinations.entries()) {
+      const link = links.nth(index);
+      await expect(link).toHaveAccessibleName(label);
+      await expect(link).toHaveAttribute('href', url);
+      await expect(link).toBeFocused();
+      if (index < destinations.length - 1) await link.press('Tab');
+    }
+    await expect(
+      menu.getByRole('link', { name: 'Pawn Playground' }),
+    ).toHaveAttribute('aria-current', 'location');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeHidden();
+
+    await trigger.press('ArrowUp');
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(links.nth(destinations.length - 2)).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await trigger.click();
+    await page.locator('.app-brand').click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await trigger.click();
+    await page.keyboard.press('Shift+Tab');
+    await expect(trigger).toBeFocused();
+    await links.last().focus();
+    await page.keyboard.press('Tab');
+    await expect(menu).toBeHidden();
+  }
+
+  await trigger.click();
+  await expect(menu.getByRole('link', { name: 'Main website' })).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(trigger).toBeFocused();
+  await expect(menu).toBeHidden();
+
+  await page.goto('/embed');
+  await expect(trigger).toHaveCount(0);
+});
+
 test('the topbar fits with Install visible and preserves keyboard focus across layouts', async ({
   page,
 }) => {
@@ -1095,10 +1156,10 @@ test('the topbar fits with Install visible and preserves keyboard focus across l
   });
   const install = page.getByRole('button', { name: 'Install Pawn Playground' });
   const share = page.getByRole('button', { name: 'Share code via link' });
-  const service = page.getByRole('button', { name: 'open.mp' });
+  const service = page.getByRole('button', { name: 'open.mp services' });
   const brandService = navbar
-    .locator(':scope > nav')
-    .getByRole('button', { name: 'open.mp' });
+    .locator(':scope > .ecosystem-switcher')
+    .getByRole('button', { name: 'open.mp services' });
   await expect(brandService).toBeVisible();
   const stacked = await page.locator('.editor').boundingBox();
   const stackedRun = await run.boundingBox();
@@ -1140,7 +1201,9 @@ test('the topbar fits with Install visible and preserves keyboard focus across l
   await expect(brandService).toBeFocused();
   await page.setViewportSize({ width: 940, height: 800 });
   await expect(
-    page.locator('.toolbar-right').getByRole('button', { name: 'open.mp' }),
+    page
+      .locator('.toolbar-right')
+      .getByRole('button', { name: 'open.mp services' }),
   ).toBeFocused();
   await page.setViewportSize({ width: 939, height: 800 });
   await expect(brandService).toBeFocused();

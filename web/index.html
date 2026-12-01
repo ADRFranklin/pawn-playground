@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/pawn-180.png" />
     <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
     <link rel="stylesheet" href="/vendor/bootstrap-icons.css" />
-    <link rel="stylesheet" href="/css/ppg.css?v=25" />
+    <link rel="stylesheet" href="/css/ppg.css?v=26" />
   </head>
 
   <body>
@@ -21,38 +21,150 @@
           <span class="app-logo" aria-hidden="true">&#123;&#125;</span>
           <span>Pawn Playground</span>
         </div>
-        <nav class="dropdown" aria-label="open.mp services">
+        <div class="ecosystem-switcher">
           <button
+            class="ecosystem-switcher__trigger"
             type="button"
-            class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-toggle"
-            data-bs-toggle="dropdown"
+            aria-label="open.mp services"
             aria-expanded="false"
+            aria-controls="ecosystem-links"
           >
-            open.mp
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z" />
+            </svg>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li>
-              <a class="dropdown-item" href="https://open.mp/"
-                >Open Multiplayer</a
+          <nav
+            class="ecosystem-switcher__links"
+            id="ecosystem-links"
+            aria-label="open.mp services"
+            hidden
+          >
+            <a href="https://open.mp/">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-            </li>
-            <li>
-              <a class="dropdown-item" href="https://open.mp/docs"
-                >Documentation</a
+                <path d="m2 8 6-5 6 5v6h-4v-4H6v4H2z" />
+              </svg>
+              Main website
+            </a>
+            <a href="https://open.mp/docs">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-            </li>
-            <li>
-              <a class="dropdown-item" href="https://packages.open.mp/"
-                >Packages</a
+                <path
+                  d="M8 5c-2-2-4-2-6-1v9c2-1 4-1 6 1 2-2 4-2 6-1V4c-2-1-4-1-6 1v9"
+                />
+              </svg>
+              Documentation
+            </a>
+            <a href="https://open.mp/servers">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-            </li>
-            <li>
-              <a class="dropdown-item" href="https://models.open.mp/"
-                >Model Viewer</a
+                <path d="M2 3h12v4H2z M2 9h12v4H2z M4.5 5h.01m0 6h.01" />
+              </svg>
+              Server browser
+            </a>
+            <a href="https://packages.open.mp/">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-            </li>
-          </ul>
-        </nav>
+                <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
+              </svg>
+              Packages
+            </a>
+            <a href="https://code.open.mp/" aria-current="location">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 3h12v10H2z M5 6l2 2-2 2m4 0h2" />
+              </svg>
+              Pawn Playground
+            </a>
+            <a href="https://models.open.mp/">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
+              </svg>
+              Model Viewer
+            </a>
+            <a href="https://forum.open.mp/">
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 3h12v8H7l-4 3v-3H2z M5 6h6M5 8h4" />
+              </svg>
+              Forum
+            </a>
+          </nav>
+        </div>
       </header>
       <div class="toolbar">
         <div class="toolbar-left">

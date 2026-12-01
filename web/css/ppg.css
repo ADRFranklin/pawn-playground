@@ -11,6 +11,13 @@
   src: url('/vendor/fonts/jetbrains-mono.woff2') format('woff2');
 }
 
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* ---- Reset / base -------------------------------------------------------- */
 
 *,
@@ -114,6 +121,79 @@ a {
   margin: 0 -12px;
   border-bottom: 1px solid var(--border);
   z-index: 4;
+}
+
+.ecosystem-switcher {
+  position: relative;
+  flex: 0 0 32px;
+}
+
+.ecosystem-switcher__trigger {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.ecosystem-switcher__trigger:is(:hover, [aria-expanded='true']) {
+  color: var(--text);
+  background: var(--btn-bg);
+}
+
+.ecosystem-switcher__links {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  width: 200px;
+  max-height: calc(100dvh - 60px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--bg);
+  font:
+    14px/1.65 Inter,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+.ecosystem-switcher__links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--panel-radius);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ecosystem-switcher svg {
+  display: block;
+  flex: none;
+}
+
+.ecosystem-switcher__links a:hover {
+  background: var(--surface);
+}
+
+.ecosystem-switcher__links a[aria-current] {
+  background: var(--selection);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ecosystem-switcher :focus-visible {
+  outline-offset: 3px;
+  box-shadow: none;
 }
 
 .app.combined-topbar {

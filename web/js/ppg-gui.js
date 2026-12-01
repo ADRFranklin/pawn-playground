@@ -4,17 +4,24 @@ window.PPG = (function (self) {
   const $app = $('.app');
   const navbar = $app.children('.app-navbar')[0];
   const toolbar = $app.children('.toolbar')[0];
-  const services = navbar.querySelector('nav');
+  const services = navbar.querySelector('.ecosystem-switcher');
+  const servicesTrigger = services.querySelector('button');
+  const servicesLinks = services.querySelector('nav');
+  const serviceItems = [...servicesLinks.querySelectorAll('a')];
   const toolbarRight = toolbar.querySelector('.toolbar-right');
   const combinedTopbar = window.matchMedia('(min-width: 940px)');
   const compilerMenuBreakpoint = window.matchMedia('(min-width: 821px)');
 
   function placeToolbar() {
     const active = document.activeElement;
-    const focused =
+    let focused =
       navbar.contains(active) || toolbar.contains(active) ? active : null;
     const servicesHost = combinedTopbar.matches ? toolbarRight : navbar;
-    if (services.parentElement !== servicesHost) servicesHost.append(services);
+    if (services.parentElement !== servicesHost) {
+      if (services.contains(focused)) focused = servicesTrigger;
+      closeServices();
+      servicesHost.append(services);
+    }
     if (combinedTopbar.matches) {
       if (toolbar.parentElement !== navbar) navbar.append(toolbar);
     } else if (navbar.nextElementSibling !== toolbar) {
@@ -25,6 +32,51 @@ window.PPG = (function (self) {
       focused.focus({ preventScroll: true });
     self.updateEditorSize?.();
   }
+
+  function closeServices() {
+    servicesLinks.hidden = true;
+    servicesTrigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function openServices(item) {
+    servicesLinks.hidden = false;
+    servicesTrigger.setAttribute('aria-expanded', 'true');
+    item.focus();
+  }
+
+  servicesTrigger.addEventListener('click', () => {
+    if (servicesLinks.hidden) openServices(serviceItems[0]);
+    else closeServices();
+  });
+
+  services.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !servicesLinks.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      servicesTrigger.focus();
+      closeServices();
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const current = serviceItems.indexOf(document.activeElement);
+    const last = serviceItems.length - 1;
+    const next =
+      event.key === 'ArrowDown'
+        ? Math.min(current + 1, last)
+        : current < 0
+          ? last
+          : Math.max(current - 1, 0);
+    openServices(serviceItems[next]);
+  });
+
+  services.addEventListener('focusout', (event) => {
+    if (!services.contains(event.relatedTarget)) closeServices();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!services.contains(event.target)) closeServices();
+  });
 
   placeToolbar();
   combinedTopbar.addEventListener('change', placeToolbar);

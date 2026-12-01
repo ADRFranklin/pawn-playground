@@ -23,6 +23,7 @@ const assets = [
   ...new Set([
     '/',
     '/manifest.json',
+    '/fonts/InterVariable.woff2',
     ...linked,
     '/js/pawn-compiler-worker.js',
     '/js/pawn-runner-worker.js',

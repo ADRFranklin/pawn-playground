@@ -49,6 +49,7 @@ tasks:
       - web/favicon.svg
       - web/manifest.json
       - web/css/*.css
+      - web/fonts/*
       - web/wasm/*.wasm
       - web/wasm/*.js
       - web/wasm/*.data
@@ -81,6 +82,7 @@ tasks:
       - 'web/**/*.css'
       - 'web/**/*.js'
       - 'web/**/*.d.ts'
+      - 'web/fonts/*'
       - 'web/wasm/*.wasm'
       - 'web/wasm/*.data'
     generates:
