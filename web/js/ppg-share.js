@@ -3,9 +3,9 @@
 (function () {
   // ---- Load shared snippet on /s/{id} URLs --------------------------------
 
-  var pathMatch = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/);
+  const pathMatch = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/);
   if (pathMatch) {
-    var snippetId = pathMatch[1];
+    const snippetId = pathMatch[1];
     fetch('/api/share/' + snippetId)
       .then(function (res) {
         if (!res.ok) throw new Error('Snippet not found');
@@ -13,24 +13,35 @@
       })
       .then(function (data) {
         if (typeof data.code === 'string') {
-          PPG.openSharedPreview(data.code);
+          window.PPG.openSharedPreview(data.code);
         }
       })
       .catch(function (err) {
-        showToast(!navigator.onLine || err instanceof TypeError ? 'Shared links need an internet connection.' : 'Could not load this shared link.', true);
+        showToast(
+          !navigator.onLine || err instanceof TypeError
+            ? 'Shared links need an internet connection.'
+            : 'Could not load this shared link.',
+          true,
+        );
       });
   }
 
   // ---- Share button --------------------------------------------------------
 
-  var $shareBtn = $('#share-btn');
-  var $toast = null;
-  var sharePending = false;
+  const $shareBtn = $('#share-btn');
+  let $toast = null;
+  let sharePending = false;
   function updateShareAvailability() {
-    var offline = !navigator.onLine;
+    const offline = !navigator.onLine;
     $('#network-status').prop('hidden', !offline);
-    $shareBtn.prop('disabled', sharePending || offline)
-      .attr('title', offline ? 'Sharing needs an internet connection' : 'Share code via link')
+    $shareBtn
+      .prop('disabled', sharePending || offline)
+      .attr(
+        'title',
+        offline
+          ? 'Sharing needs an internet connection'
+          : 'Share code via link',
+      )
       .attr('aria-describedby', offline ? 'network-status' : null);
   }
   window.addEventListener('online', updateShareAvailability);
@@ -38,19 +49,37 @@
   updateShareAvailability();
 
   function showToast(msg, isError) {
-    if ($toast) { $toast.remove(); }
-    $toast = $('<div class="share-toast' + (isError ? ' share-toast-err' : '') + '"></div>').text(msg);
+    if ($toast) {
+      $toast.remove();
+    }
+    $toast = $(
+      '<div class="share-toast' +
+        (isError ? ' share-toast-err' : '') +
+        '"></div>',
+    ).text(msg);
     $('body').append($toast);
-    setTimeout(function () { if ($toast) $toast.addClass('visible'); }, 10);
     setTimeout(function () {
-      if ($toast) { $toast.removeClass('visible'); }
-      setTimeout(function () { if ($toast) { $toast.remove(); $toast = null; } }, 300);
+      if ($toast) $toast.addClass('visible');
+    }, 10);
+    setTimeout(function () {
+      if ($toast) {
+        $toast.removeClass('visible');
+      }
+      setTimeout(function () {
+        if ($toast) {
+          $toast.remove();
+          $toast = null;
+        }
+      }, 300);
     }, 3000);
   }
 
   $shareBtn.on('click', function () {
-    if (!navigator.onLine) { showToast('Sharing needs an internet connection.', true); return; }
-    var code = window.PPG && PPG.getCurrentCode ? PPG.getCurrentCode() : '';
+    if (!navigator.onLine) {
+      showToast('Sharing needs an internet connection.', true);
+      return;
+    }
+    const code = window.PPG?.getCurrentCode?.() ?? '';
     if (!code.trim()) {
       showToast('Nothing to share — editor is empty.', true);
       return;
@@ -62,26 +91,37 @@
     fetch('/api/share', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: code })
+      body: JSON.stringify({ code: code }),
     })
       .then(function (res) {
-        if (!res.ok) return res.text().then(function (t) { throw new Error(t); });
+        if (!res.ok)
+          return res.text().then(function (t) {
+            throw new Error(t);
+          });
         return res.json();
       })
       .then(function (data) {
-        var url = location.origin + data.url;
+        const url = location.origin + data.url;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(function () {
-            showToast('Link copied: ' + url);
-          }).catch(function () {
-            prompt('Copy this link:', url);
-          });
+          navigator.clipboard
+            .writeText(url)
+            .then(function () {
+              showToast('Link copied: ' + url);
+            })
+            .catch(function () {
+              prompt('Copy this link:', url);
+            });
         } else {
           prompt('Copy this link:', url);
         }
       })
       .catch(function (err) {
-        showToast(!navigator.onLine || err instanceof TypeError ? 'Sharing needs an internet connection.' : 'Share failed: ' + err.message, true);
+        showToast(
+          !navigator.onLine || err instanceof TypeError
+            ? 'Sharing needs an internet connection.'
+            : 'Share failed: ' + err.message,
+          true,
+        );
       })
       .finally(function () {
         sharePending = false;

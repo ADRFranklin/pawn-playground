@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/adrfranklin/pawn-playground/internal/store"
@@ -23,15 +27,39 @@ var (
 
 func main() {
 	flag.Parse()
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
 
+func run() error {
 	db, err := store.Open(*flagDB)
 	if err != nil {
-		log.Fatalf("open store: %v", err)
+		return fmt.Errorf("open store: %w", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("close store: %v", err)
+		}
+	}()
 	log.Printf("snippet store: %s", *flagDB)
 
+	handler, err := routes(db, os.Getenv("PLAYGROUND_EMBED_DEV_ORIGIN"))
+	if err != nil {
+		return err
+	}
+	log.Printf("listening on %s", *flagAddr)
+	if err := http.ListenAndServe(*flagAddr, handler); err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	return nil
+}
+
+func routes(db *store.Store, developmentOrigin string) (http.Handler, error) {
 	mux := http.NewServeMux()
+	if err := registerEmbed(mux, developmentOrigin); err != nil {
+		return nil, fmt.Errorf("configure embed: %w", err)
+	}
 
 	// Share API.
 	mux.HandleFunc("/api/share", func(w http.ResponseWriter, r *http.Request) {
@@ -40,16 +68,28 @@ func main() {
 	mux.HandleFunc("/api/share/", func(w http.ResponseWriter, r *http.Request) {
 		handleGetShare(w, r, db)
 	})
-	mux.HandleFunc("/s/", func(w http.ResponseWriter, r *http.Request) {
-		serveIndex(w, r)
+	mux.HandleFunc("/s/", serveIndex)
+	mux.HandleFunc("GET /open", serveImportPage)
+	mux.HandleFunc("GET /js/ppg-import-editor.bundle.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFileFS(w, r, webfiles.FS, "js/ppg-editor.bundle.js")
 	})
 	mux.Handle("/wasm/", http.StripPrefix("/wasm/", noCacheHandler(http.FileServer(http.FS(wasmfiles.FS)))))
 	mux.Handle("/", gzipHandler(http.FileServer(http.FS(webfiles.FS))))
 
-	log.Printf("listening on %s", *flagAddr)
-	if err := http.ListenAndServe(*flagAddr, securityHeaders(mux)); err != nil {
-		log.Fatalf("listen: %v", err)
+	return securityHeaders(mux), nil
+}
+
+func serveImportPage(w http.ResponseWriter, r *http.Request) {
+	index, err := webfiles.FS.ReadFile("index.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
 	}
+	// The import landing page bypasses precache entries from older releases.
+	page := bytes.ReplaceAll(index, []byte("/js/ppg-editor.bundle.js"), []byte("/js/ppg-import-editor.bundle.js"))
+	w.Header().Set("Cache-Control", "no-store")
+	writeHTML(w, page)
 }
 
 type shareRequest struct {
@@ -63,7 +103,7 @@ type shareResponse struct {
 
 const maxSnippetBytes = 64 * 1024 // 64 KB
 
-// validID matches the 8-character base64url IDs produced by newID().
+// Accept legacy share IDs as well as the eight-character IDs issued today.
 var validID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
 func handleShare(w http.ResponseWriter, r *http.Request, db *store.Store) {
@@ -89,7 +129,7 @@ func handleShare(w http.ResponseWriter, r *http.Request, db *store.Store) {
 		http.Error(w, "code is required", http.StatusBadRequest)
 		return
 	}
-	id, err := db.SaveSnippet(req.Code)
+	id, err := db.SaveSnippet(r.Context(), req.Code)
 	if err != nil {
 		log.Printf("save snippet: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -115,7 +155,7 @@ func handleGetShare(w http.ResponseWriter, r *http.Request, db *store.Store) {
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
-	code, ok, err := db.GetSnippet(id)
+	code, ok, err := db.GetSnippet(r.Context(), id)
 	if err != nil {
 		log.Printf("get snippet: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -131,15 +171,19 @@ func handleGetShare(w http.ResponseWriter, r *http.Request, db *store.Store) {
 	}
 }
 
-func serveIndex(w http.ResponseWriter, r *http.Request) {
+func serveIndex(w http.ResponseWriter, _ *http.Request) {
 	data, err := webfiles.FS.ReadFile("index.html")
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	writeHTML(w, data)
+}
+
+func writeHTML(w http.ResponseWriter, page []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if _, err := w.Write(data); err != nil {
-		log.Printf("serveIndex write: %v", err)
+	if _, err := w.Write(page); err != nil {
+		log.Printf("write HTML response: %v", err)
 	}
 }
 
@@ -170,21 +214,46 @@ func securityHeaders(h http.Handler) http.Handler {
 
 func gzipHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Range") != "" ||
-			!strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Add("Vary", "Accept-Encoding")
+		if r.Header.Get("Range") != "" || !acceptsGzip(strings.Join(r.Header.Values("Accept-Encoding"), ",")) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		w.Header().Set("Content-Encoding", "gzip")
-		w.Header().Add("Vary", "Accept-Encoding")
-		gz, err := gzip.NewWriterLevel(w, gzip.BestSpeed)
+
+		writer, err := gzip.NewWriterLevel(w, gzip.BestSpeed)
 		if err != nil {
 			next.ServeHTTP(w, r)
 			return
 		}
-		defer gz.Close()
-		next.ServeHTTP(&gzipResponseWriter{ResponseWriter: w, gz: gz}, r)
+		defer func() {
+			if err := writer.Close(); err != nil && !errors.Is(err, http.ErrBodyNotAllowed) {
+				log.Printf("finish gzip response: %v", err)
+			}
+		}()
+		w.Header().Set("Content-Encoding", "gzip")
+		next.ServeHTTP(&gzipResponseWriter{ResponseWriter: w, gz: writer}, r)
 	})
+}
+
+func acceptsGzip(acceptEncoding string) bool {
+	for _, entry := range strings.Split(acceptEncoding, ",") {
+		coding, parameter, weighted := strings.Cut(strings.TrimSpace(entry), ";")
+		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+			continue
+		}
+		if !weighted {
+			return true
+		}
+		key, weight, ok := strings.Cut(strings.TrimSpace(parameter), "=")
+		if !ok || strings.TrimSpace(key) != "q" {
+			continue
+		}
+		quality, err := strconv.ParseFloat(strings.TrimSpace(weight), 64)
+		if err == nil && quality > 0 && quality <= 1 {
+			return true
+		}
+	}
+	return false
 }
 
 type gzipResponseWriter struct {

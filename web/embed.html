@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="embed-style-nonce" content="__EMBED_STYLE_NONCE__" />
+    <meta name="embed-worker-base" content="__EMBED_WORKER_BASE__" />
+    <meta name="embed-parents" content="__EMBED_PARENTS__" />
+    <title>Pawn Playground</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/vendor/bootstrap-icons.css" />
+    <link rel="stylesheet" href="/css/ppg-embed.css" />
+    <script type="module" src="/js/ppg-embed-entry.js"></script>
+  </head>
+  <body>
+    <main id="pawn-embed" aria-label="Pawn Playground">
+      <header class="embed-header">
+        <span class="embed-filename" data-filename>Pawn</span>
+        <div class="embed-actions">
+          <button type="button" data-reset hidden>Reset</button>
+          <button
+            type="button"
+            data-copy
+            hidden
+            title="Copy source"
+            aria-label="Copy source"
+          >
+            <i class="bi bi-copy" aria-hidden="true"></i>
+          </button>
+          <button type="button" data-compile hidden>Compile</button>
+          <button type="button" data-run hidden>
+            <i class="bi bi-play-fill" aria-hidden="true"></i> Run
+          </button>
+          <button type="button" data-stop hidden>Stop</button>
+        </div>
+      </header>
+      <div class="embed-editor" data-editor>
+        <p data-placeholder role="status">Loading Pawn Playground…</p>
+      </div>
+      <details class="embed-results" data-results hidden>
+        <summary>Results <span data-summary></span></summary>
+        <section class="embed-result-content" aria-label="Execution results">
+          <p data-notice hidden></p>
+          <ul data-diagnostics hidden aria-label="Compiler diagnostics"></ul>
+          <pre data-build hidden aria-label="Compiler output"></pre>
+          <pre data-output hidden aria-label="Runtime output"></pre>
+        </section>
+      </details>
+      <footer class="embed-footer">
+        <span>Pawn Playground</span>
+        <span data-status role="status"></span>
+        <button type="button" data-open hidden>Open in Playground</button>
+      </footer>
+    </main>
+  </body>
+</html>

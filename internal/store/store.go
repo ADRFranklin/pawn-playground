@@ -1,11 +1,11 @@
 package store
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -25,8 +25,8 @@ func Open(path string) (*Store, error) {
 	db.SetMaxIdleConns(2)
 
 	s := &Store{db: db}
-	if err := s.migrate(); err != nil {
-		db.Close()
+	if err := s.migrate(context.Background()); err != nil {
+		_ = db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return s, nil
@@ -36,17 +36,17 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-func (s *Store) migrate() error {
+func (s *Store) migrate(ctx context.Context) error {
 	for _, pragma := range []string{
 		"PRAGMA journal_mode=WAL",
 		"PRAGMA synchronous=NORMAL",
 		"PRAGMA busy_timeout=5000",
 	} {
-		if _, err := s.db.Exec(pragma); err != nil {
+		if _, err := s.db.ExecContext(ctx, pragma); err != nil {
 			return fmt.Errorf("%s: %w", pragma, err)
 		}
 	}
-	_, err := s.db.Exec(`
+	_, err := s.db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS snippets (
 			id         TEXT PRIMARY KEY,
 			code       TEXT NOT NULL,
@@ -56,12 +56,12 @@ func (s *Store) migrate() error {
 	return err
 }
 
-func (s *Store) SaveSnippet(code string) (string, error) {
+func (s *Store) SaveSnippet(ctx context.Context, code string) (string, error) {
 	id, err := newID()
 	if err != nil {
 		return "", err
 	}
-	_, err = s.db.Exec(
+	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO snippets (id, code, created_at) VALUES (?, ?, ?)`,
 		id, code, time.Now().Unix(),
 	)
@@ -71,9 +71,9 @@ func (s *Store) SaveSnippet(code string) (string, error) {
 	return id, nil
 }
 
-func (s *Store) GetSnippet(id string) (string, bool, error) {
+func (s *Store) GetSnippet(ctx context.Context, id string) (string, bool, error) {
 	var code string
-	err := s.db.QueryRow(`SELECT code FROM snippets WHERE id = ?`, id).Scan(&code)
+	err := s.db.QueryRowContext(ctx, `SELECT code FROM snippets WHERE id = ?`, id).Scan(&code)
 	if err == sql.ErrNoRows {
 		return "", false, nil
 	}
@@ -84,10 +84,9 @@ func (s *Store) GetSnippet(id string) (string, bool, error) {
 }
 
 func newID() (string, error) {
-	b := make([]byte, 6)
-	if _, err := rand.Read(b); err != nil {
+	var randomBytes [6]byte
+	if _, err := rand.Read(randomBytes[:]); err != nil {
 		return "", err
 	}
-	id := base64.RawURLEncoding.EncodeToString(b)
-	return strings.TrimRight(id, "="), nil
+	return base64.RawURLEncoding.EncodeToString(randomBytes[:]), nil
 }
