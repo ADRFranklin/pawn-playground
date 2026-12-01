@@ -40,7 +40,7 @@ tasks:
       - web/js/ppg-workspace.js
       - web/js/ppg-run.js
       - web/js/ppg-share.js
-      - web/js/ppg-pwa.js
+      - web/js/ppg-offline.js
       - web/js/pawn-*-worker.js
       - scripts/*.mjs
       - scripts/service-worker.js

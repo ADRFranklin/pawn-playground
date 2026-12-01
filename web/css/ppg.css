@@ -221,18 +221,6 @@ a {
   pointer-events: none;
 }
 
-@media (min-width: 940px) and (width < 1080px) {
-  .toolbar-right > .toolbar-btn {
-    justify-content: center;
-    min-width: 34px;
-    padding-inline: 8px;
-  }
-
-  .toolbar-right > .toolbar-btn .btn-label {
-    display: none;
-  }
-}
-
 .app-brand {
   flex-shrink: 0;
 }
@@ -463,6 +451,13 @@ a {
     color 0.12s;
   cursor: pointer;
   white-space: nowrap;
+}
+
+#share-btn {
+  inline-size: 32px;
+  min-height: 32px;
+  justify-content: center;
+  padding: 0;
 }
 
 .toolbar-btn:hover:not(:disabled) {
@@ -1903,13 +1898,6 @@ a:focus-visible,
     min-height: 34px;
   }
 
-  .toolbar-right nav {
-    flex-shrink: 0;
-    border-inline-start: 1px solid var(--border);
-    margin-inline-start: 4px;
-    padding-inline-start: 8px;
-  }
-
   .toolbar-compiler .compiler-menu-toggle {
     display: none;
   }
@@ -1947,6 +1935,7 @@ a:focus-visible,
   }
 
   .toolbar-compiler {
+    margin-inline-start: auto;
     padding-inline-start: 0;
     border: none;
   }
@@ -1971,12 +1960,6 @@ a:focus-visible,
   }
 }
 
-@media (width < 480px) {
-  .toolbar-right .btn-label {
-    display: none;
-  }
-}
-
 @media (max-width: 440px) {
   .output-tabs {
     padding-inline: 4px;
@@ -1992,26 +1975,29 @@ a:focus-visible,
 }
 
 @media (width < 390px) {
-  .toolbar,
-  .toolbar-left,
-  .toolbar-right {
-    column-gap: 4px;
+  .toolbar .toolbar-left > .toolbar-btn,
+  .toolbar .compiler-menu-toggle {
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 10px;
   }
 
-  .toolbar .toolbar-btn {
-    min-width: 32px;
-    padding-inline: 6px;
-  }
-
-  #compiler-menu .bi,
-  #compile .bi {
-    display: none;
+  .toolbar-compiler .dropdown-menu {
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
   }
 }
 
 @media (max-width: 360px) {
   .output-tabs .output-tab .bi {
     display: none;
+  }
+}
+
+@media (width < 390px) and (max-height: 280px) {
+  .toolbar .toolbar-left > .toolbar-btn,
+  .toolbar .compiler-menu-toggle {
+    min-height: 36px;
   }
 }
 
@@ -2047,11 +2033,6 @@ a:focus-visible,
     transition: none !important;
   }
 }
-/* PWA controls appear only when the browser offers installation. */
-#install-app[hidden] {
-  display: none;
-}
-
 .pwa-update-notice {
   max-width: min(90vw, 32rem);
   white-space: normal;

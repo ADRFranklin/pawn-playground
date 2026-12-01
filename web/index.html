@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/pawn-180.png" />
     <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
     <link rel="stylesheet" href="/vendor/bootstrap-icons.css" />
-    <link rel="stylesheet" href="/css/ppg.css?v=27" />
+    <link rel="stylesheet" href="/css/ppg.css?v=29" />
   </head>
 
   <body>
@@ -21,51 +21,23 @@
           <span class="app-logo" aria-hidden="true">&#123;&#125;</span>
           <span>Pawn Playground</span>
         </div>
-        <div class="ecosystem-switcher">
+        <div class="toolbar-right">
           <button
-            class="ecosystem-switcher__trigger"
-            type="button"
-            aria-label="open.mp services"
-            aria-expanded="false"
-            aria-controls="ecosystem-links"
+            class="btn btn-sm toolbar-btn toolbar-btn-quiet"
+            id="share-btn"
+            aria-label="Share code via link"
+            title="Share code via link"
           >
-            <svg
-              viewBox="0 0 16 16"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z" />
-            </svg>
+            <i class="bi bi-share" aria-hidden="true"></i>
           </button>
-          <nav
-            class="ecosystem-switcher__links"
-            id="ecosystem-links"
-            aria-label="open.mp services"
-            hidden
-          >
-            <a href="https://open.mp/">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m2 8 6-5 6 5v6h-4v-4H6v4H2z" />
-              </svg>
-              Main website
-            </a>
-            <a href="https://open.mp/docs">
+          <div class="ecosystem-switcher">
+            <button
+              class="ecosystem-switcher__trigger"
+              type="button"
+              aria-label="open.mp services"
+              aria-expanded="false"
+              aria-controls="ecosystem-links"
+            >
               <svg
                 viewBox="0 0 16 16"
                 width="16"
@@ -78,92 +50,132 @@
                 aria-hidden="true"
               >
                 <path
-                  d="M8 5c-2-2-4-2-6-1v9c2-1 4-1 6 1 2-2 4-2 6-1V4c-2-1-4-1-6 1v9"
+                  d="M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z"
                 />
               </svg>
-              Documentation
-            </a>
-            <a href="https://open.mp/servers">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 3h12v4H2z M2 9h12v4H2z M4.5 5h.01m0 6h.01" />
-              </svg>
-              Server browser
-            </a>
-            <a href="https://packages.open.mp/">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
-              </svg>
-              Packages
-            </a>
-            <a href="https://code.open.mp/" aria-current="location">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 3h12v10H2z M5 6l2 2-2 2m4 0h2" />
-              </svg>
-              Pawn Playground
-            </a>
-            <a href="https://models.open.mp/">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
-              </svg>
-              Model Viewer
-            </a>
-            <a href="https://forum.open.mp/">
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 3h12v8H7l-4 3v-3H2z M5 6h6M5 8h4" />
-              </svg>
-              Forum
-            </a>
-          </nav>
+            </button>
+            <nav
+              class="ecosystem-switcher__links"
+              id="ecosystem-links"
+              aria-label="open.mp services"
+              hidden
+            >
+              <a href="https://open.mp/">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m2 8 6-5 6 5v6h-4v-4H6v4H2z" />
+                </svg>
+                Main website
+              </a>
+              <a href="https://open.mp/docs">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 5c-2-2-4-2-6-1v9c2-1 4-1 6 1 2-2 4-2 6-1V4c-2-1-4-1-6 1v9"
+                  />
+                </svg>
+                Documentation
+              </a>
+              <a href="https://open.mp/servers">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 3h12v4H2z M2 9h12v4H2z M4.5 5h.01m0 6h.01" />
+                </svg>
+                Server browser
+              </a>
+              <a href="https://packages.open.mp/">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
+                </svg>
+                Packages
+              </a>
+              <a href="https://code.open.mp/" aria-current="location">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 3h12v10H2z M5 6l2 2-2 2m4 0h2" />
+                </svg>
+                Pawn Playground
+              </a>
+              <a href="https://models.open.mp/">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m8 2 6 3v6l-6 3-6-3V5z M2 5l6 3 6-3M8 8v6" />
+                </svg>
+                Model Viewer
+              </a>
+              <a href="https://forum.open.mp/">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 3h12v8H7l-4 3v-3H2z M5 6h6M5 8h4" />
+                </svg>
+                Forum
+              </a>
+            </nav>
+          </div>
         </div>
       </header>
       <div class="toolbar">
@@ -203,12 +215,17 @@
             type="button"
             data-bs-toggle="dropdown"
             aria-label="Compiler outputs"
+            aria-controls="compiler-actions"
             aria-expanded="false"
           >
             <i class="bi bi-chevron-down" aria-hidden="true"></i
             ><span class="btn-label"> Outputs</span>
           </button>
-          <div class="dropdown-menu" aria-labelledby="compiler-menu">
+          <div
+            class="dropdown-menu dropdown-menu-end"
+            id="compiler-actions"
+            aria-labelledby="compiler-menu"
+          >
             <button
               class="btn btn-sm toolbar-btn toolbar-btn-quiet dropdown-item"
               id="compile-lst"
@@ -237,27 +254,6 @@
               ><span class="btn-label"> Macros</span>
             </button>
           </div>
-        </div>
-        <div class="toolbar-right">
-          <button
-            class="btn btn-sm toolbar-btn toolbar-btn-quiet"
-            id="install-app"
-            aria-label="Install Pawn Playground"
-            hidden
-            title="Install Pawn Playground"
-          >
-            <i class="bi bi-download" aria-hidden="true"></i
-            ><span class="btn-label"> Install</span>
-          </button>
-          <button
-            class="btn btn-sm toolbar-btn toolbar-btn-quiet"
-            id="share-btn"
-            aria-label="Share code via link"
-            title="Share code via link"
-          >
-            <i class="bi bi-link-45deg" aria-hidden="true"></i
-            ><span class="btn-label"> Share</span>
-          </button>
         </div>
       </div>
 
@@ -930,6 +926,6 @@
     <script type="module" src="/js/ppg-run.js"></script>
     <script type="module" src="/js/ppg-import.js"></script>
     <script src="/js/ppg-share.js"></script>
-    <script src="/js/ppg-pwa.js"></script>
+    <script src="/js/ppg-offline.js"></script>
   </body>
 </html>

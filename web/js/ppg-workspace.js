@@ -8,19 +8,20 @@ window.PPG = (function (self) {
   const servicesTrigger = services.querySelector('button');
   const servicesLinks = services.querySelector('nav');
   const serviceItems = [...servicesLinks.querySelectorAll('a')];
-  const toolbarRight = toolbar.querySelector('.toolbar-right');
+  const toolbarRight = services.parentElement;
   const combinedTopbar = window.matchMedia('(min-width: 940px)');
   const compilerMenuBreakpoint = window.matchMedia('(min-width: 821px)');
+  const compilerMenu = document.getElementById('compiler-menu');
 
   function placeToolbar() {
     const active = document.activeElement;
     let focused =
       navbar.contains(active) || toolbar.contains(active) ? active : null;
-    const servicesHost = combinedTopbar.matches ? toolbarRight : navbar;
-    if (services.parentElement !== servicesHost) {
+    const utilitiesHost = combinedTopbar.matches ? toolbar : navbar;
+    if (toolbarRight.parentElement !== utilitiesHost) {
       if (services.contains(focused)) focused = servicesTrigger;
       closeServices();
-      servicesHost.append(services);
+      utilitiesHost.append(toolbarRight);
     }
     if (combinedTopbar.matches) {
       if (toolbar.parentElement !== navbar) navbar.append(toolbar);
@@ -112,7 +113,6 @@ window.PPG = (function (self) {
   let dockRight = localStorage.outputDock === 'right';
   let expandedOutputWidth = Number(localStorage.outputWidth);
   const workspace = output.parentElement;
-  const compilerMenu = document.getElementById('compiler-menu');
   let collapseRevision = 0;
   const desktop = window.matchMedia('(min-width: 768px)');
   let expandedOutputHeight =

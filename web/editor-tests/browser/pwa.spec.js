@@ -71,9 +71,8 @@ test('installable metadata and locally served resources support a cold offline c
   const offline = page.locator('#network-status');
   await expect(offline).toBeInViewport({ ratio: 1 });
   await expect(offline).toContainText('Offline');
-  await expect(
-    page.getByRole('button', { name: 'Share code via link' }),
-  ).toBeDisabled();
+  await expect(page.locator('#share-btn')).toBeVisible();
+  await expect(page.locator('#share-btn')).toBeDisabled();
   await expect(page.locator('#share-btn')).toHaveAttribute(
     'aria-describedby',
     'network-status',
@@ -126,23 +125,19 @@ test('installable metadata and locally served resources support a cold offline c
   expect(errors).toEqual([]);
 });
 
-test('the install action appears only when a browser installation prompt is available', async ({
+test('browser installation remains available and connectivity controls Share', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.locator('.cm-editor')).toBeVisible();
-  await page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable: true });
-    event.prompt = async () => {
-      window.installPromptShown = true;
-    };
-    event.userChoice = Promise.resolve({ outcome: 'accepted' });
-    window.dispatchEvent(event);
-  });
-  await expect(page.locator('#install-app')).toBeVisible();
-  await page.locator('#install-app').click();
-  expect(await page.evaluate(() => window.installPromptShown)).toBe(true);
-  await expect(page.locator('#install-app')).toBeHidden();
+  expect(
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new Event('beforeinstallprompt', { cancelable: true }),
+      ),
+    ),
+  ).toBe(true);
+  await expect(page.locator('#install-app')).toHaveCount(0);
   // Test the browser's connectivity notifications separately from network
   // emulation, which may leave navigator.onLine true after a cached reload.
   await page.evaluate(() => {

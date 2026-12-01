@@ -213,11 +213,6 @@ test('workspace navigation, mobile documents, and output resizing stay usable', 
   await page.keyboard.press('Escape');
   await expect(page.locator('.sidebar')).toBeHidden();
   await expect(sidebarToggle).toBeFocused();
-  const install = page.locator('#install-app');
-  await install.evaluate((button) => {
-    button.hidden = false;
-  });
-  await expect(install).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#run')).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole('button', { name: 'Editor settings' }),
@@ -684,9 +679,6 @@ test('the desktop Documents toggle recovers editor width and remembers its state
   await toggle.click();
   await expect(page.getByRole('link', { name: 'New document' })).toBeVisible();
   await page.setViewportSize({ width: 768, height: 820 });
-  await page.locator('#install-app').evaluate((button) => {
-    button.hidden = false;
-  });
   await expect(
     page.getByRole('button', { name: 'Editor settings' }),
   ).toBeInViewport({ ratio: 1 });
@@ -1144,33 +1136,25 @@ test('open.mp services exposes the same links and keyboard behavior on desktop a
   await expect(trigger).toHaveCount(0);
 });
 
-test('the topbar fits with Install visible and preserves keyboard focus across layouts', async ({
+test('the topbar keeps Share and services together and preserves focus across layouts', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 939, height: 800 });
   await page.goto('/');
   const navbar = page.locator('.app-navbar');
   const run = page.getByRole('button', { name: 'Run', exact: true });
-  await page.locator('#install-app').evaluate((button) => {
-    button.hidden = false;
-  });
-  const install = page.getByRole('button', { name: 'Install Pawn Playground' });
   const share = page.getByRole('button', { name: 'Share code via link' });
   const service = page.getByRole('button', { name: 'open.mp services' });
   const brandService = navbar
-    .locator(':scope > .ecosystem-switcher')
+    .locator(':scope > .toolbar-right')
     .getByRole('button', { name: 'open.mp services' });
   await expect(brandService).toBeVisible();
   const stacked = await page.locator('.editor').boundingBox();
   const stackedRun = await run.boundingBox();
   expect(stackedRun.y).toBeGreaterThan((await navbar.boundingBox()).height);
-  expect((await service.boundingBox()).y).toBeLessThan(
-    (await share.boundingBox()).y,
-  );
+  expect((await service.boundingBox()).y).toBe((await share.boundingBox()).y);
   const stackedShare = await share.boundingBox();
-  expect(stackedShare.y + stackedShare.height / 2).toBe(
-    stackedRun.y + stackedRun.height / 2,
-  );
+  expect(stackedShare.y + stackedShare.height).toBeLessThan(stackedRun.y);
   await run.focus();
   await page.setViewportSize({ width: 940, height: 800 });
   await expect(
@@ -1179,24 +1163,21 @@ test('the topbar fits with Install visible and preserves keyboard focus across l
   expect(
     (await page.locator('.editor').boundingBox()).height - stacked.height,
   ).toBeGreaterThanOrEqual(40);
-  await expect(install).toBeInViewport({ ratio: 1 });
-  await expect(share.locator('.btn-label')).toBeHidden();
+  await expect(share).toHaveText('');
   await expect(service).toBeInViewport({ ratio: 1 });
   expect((await run.boundingBox()).height).toBe(stackedRun.height);
   const macros = await page.locator('#compile-macros').boundingBox();
-  expect(macros.x + macros.width).toBeLessThan((await install.boundingBox()).x);
+  expect(macros.x + macros.width).toBeLessThan((await share.boundingBox()).x);
   await page.setViewportSize({ width: 1080, height: 800 });
   await expect(
     navbar.getByRole('button', { name: 'Run', exact: true }),
   ).toBeFocused();
-  await expect(share.locator('.btn-label')).toBeVisible();
   await expect(service).toBeInViewport({ ratio: 1 });
   expect(
-    (await install.boundingBox()).x + (await install.boundingBox()).width,
+    (await share.boundingBox()).x + (await share.boundingBox()).width,
   ).toBeLessThan((await service.boundingBox()).x);
   await page.setViewportSize({ width: 375, height: 844 });
   await expect(run).toBeFocused();
-  await expect(install).toBeInViewport({ ratio: 1 });
   await expect(share).toBeInViewport({ ratio: 1 });
   await expect(brandService).toBeVisible();
   await service.focus();
@@ -1213,19 +1194,57 @@ test('the topbar fits with Install visible and preserves keyboard focus across l
   await expect(share).toBeInViewport({ ratio: 1 });
   await expect(service).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 480, height: 844 });
-  await expect(install.locator('.btn-label')).toBeVisible();
-  await expect(share.locator('.btn-label')).toBeVisible();
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 390, height: 800 });
   const outputs = page.getByRole('button', { name: 'Compiler outputs' });
-  await expect(outputs.locator('.btn-label')).toBeVisible();
+  await expect(outputs).toBeInViewport({ ratio: 1 });
   await expect(share).toBeInViewport({ ratio: 1 });
-  expect(
-    (await outputs.boundingBox()).x + (await outputs.boundingBox()).width,
-  ).toBeLessThan((await install.boundingBox()).x);
-  await outputs.click();
-  await expect(
-    page.getByRole('button', { name: 'Generate LST output' }),
-  ).toBeVisible();
+  expect((await share.boundingBox()).y).toBeLessThan(
+    (await outputs.boundingBox()).y,
+  );
+});
+
+test('the narrow toolbar keeps Share above the compiler outputs', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.goto('/');
+  const outputs = page.getByRole('button', { name: 'Compiler outputs' });
+  const menu = page.locator('#compiler-actions');
+  const share = page.getByRole('button', { name: 'Share code via link' });
+  const navbar = page.locator('.app-navbar');
+
+  for (const width of [320, 375, 389, 390, 480]) {
+    await page.setViewportSize({ width, height: 650 });
+    await expect(
+      navbar.getByRole('button', { name: 'Share code via link' }),
+    ).toBeVisible();
+    await expect(share).toBeInViewport({ ratio: 1 });
+    for (const button of [
+      page.getByRole('button', { name: 'Toggle sidebar' }),
+      page.getByRole('button', { name: 'Run', exact: true }),
+      page.getByRole('button', { name: 'Compile', exact: true }),
+      outputs,
+    ]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      if (width < 390) {
+        const box = await button.boundingBox();
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+      }
+    }
+    await outputs.press('ArrowDown');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const actions = menu.getByRole('button');
+    await expect(actions).toHaveText(['LST', 'ASM', 'Macros']);
+    await expect(actions.first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(outputs).toBeFocused();
+  }
+
+  await share.focus();
+  await page.setViewportSize({ width: 940, height: 650 });
+  await expect(share).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 650 });
+  await expect(share).toBeFocused();
 });
 
 test('Shortcuts keeps key combinations together on desktop and scrolls on short phones', async ({
