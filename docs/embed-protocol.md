@@ -1,11 +1,20 @@
 # Pawn Playground embed protocol v1
 
-Use the [hosted SDK](embedding.md) for managed embeds. This reference covers direct protocol implementations.
+For managed embeds, use the [hosted SDK](embedding.md). To implement the protocol directly, load `/embed` without a fragment from an approved host.
 
-An approved parent loads `/embed` without a fragment. The frame sends `ready` with `protocol: "pawn-playground"`, `version: 1`, and its `instance` ID. The first readiness message contains metadata only and uses a wildcard target. A host can send `hello` with the namespace and version to recover missed readiness. Validate each message’s exact origin and window identity. Subsequent messages use exact target origins.
+1. Listen for `ready` and capture the frame’s `instance` ID. Send `hello` to request a fresh `ready` if needed.
+2. Send `init` with `instance`, `requestId`, and `options` from the core [embed options](embedding.md#options). The frame waits up to 15 seconds for initialization.
+3. After `initialised`, send updates as needed.
 
-Send `init` with the instance, a positive, increasing integer `requestId`, and `options` using the direct iframe configuration. Initialization expires 15 seconds after the frame starts waiting. After initialization, send `replace-source` with `source: {code, filename?}`, `set-theme` with `theme`, or `dispose`. Keep the same namespace, version and instance ID, and use a new request ID for every call. Acknowledgements are `initialised`, `updated`, or `error` with the corresponding request ID.
+Every message includes `protocol: "pawn-playground"` and `version: 1`. Validate the sender’s exact origin and window. The initial `ready` uses a wildcard target and contains only metadata. Send all host messages to the exact frame origin.
 
-The frame emits `execution-started`, `execution-finished`, and `execution-cancelled`. These carry `action` and, where available, `outcome`. Remove the frame and any host listeners once it is no longer needed.
+| Request | Fields |
+| --- | --- |
+| `init` | `options` |
+| `replace-source` | `source` with `code` and optional `filename` |
+| `set-theme` | `theme` |
+| `dispose` | None |
 
-Direct iframe fragments use `#v1:` followed by unpadded base64url-encoded UTF-8 JSON. A fragment initializes a self-contained frame. Use the messaging flow when you need updates or lifecycle events.
+Each request includes the same `instance` and a positive, increasing integer `requestId`. Replies are `initialised`, `updated`, or `error` and include the request ID. Execution events are `execution-started`, `execution-finished`, and `execution-cancelled`. They include `action`, and finished events also include `outcome`. Remove the iframe and host listeners when the embed is no longer needed.
+
+For a standalone iframe, append `#v1:` followed by unpadded base64url-encoded UTF-8 JSON containing the core options. Use the messaging protocol for updates and execution events.
