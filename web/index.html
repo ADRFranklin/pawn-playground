@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/pawn-180.png" />
     <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
     <link rel="stylesheet" href="/vendor/bootstrap-icons.css" />
-    <link rel="stylesheet" href="/css/ppg.css?v=30" />
+    <link rel="stylesheet" href="/css/ppg.css?v=31" />
   </head>
 
   <body>
@@ -283,14 +283,22 @@
       <main class="main" aria-label="Workspace">
         <div class="source-pane">
           <div class="source-header">
-            <span id="active-document-name" class="source-name"></span>
-            <button
-              id="active-document-toggle"
-              class="source-name source-control"
-              type="button"
-              aria-controls="documents-sidebar"
-              aria-expanded="false"
-            ></button>
+            <div class="source-identity">
+              <span id="active-document-name" class="source-name"></span>
+              <button
+                id="active-document-toggle"
+                class="source-name source-control"
+                type="button"
+                aria-controls="documents-sidebar"
+                aria-expanded="false"
+              ></button>
+              <span
+                class="source-preview-label"
+                id="source-preview-label"
+                hidden
+                >Shared preview</span
+              >
+            </div>
             <div class="source-actions">
               <button
                 id="open-document-picker"
@@ -386,7 +394,7 @@
                     type="button"
                     hidden
                   >
-                    Save as document
+                    Save copy
                   </button>
                   <button
                     id="return-diagnostic"
@@ -905,6 +913,10 @@
                 A document with that name already exists.
               </div>
             </div>
+            <p id="save-preview-help" class="mt-2 mb-0" hidden>
+              The copy stays in this browser. The shared link keeps its original
+              code.
+            </p>
             <div class="document-template mt-3" data-bs-theme="dark" hidden>
               <label for="new-doc-template" class="form-label"
                 >Start with</label
@@ -931,14 +943,57 @@
       </div>
     </div>
 
+    <div
+      class="modal fade"
+      id="share-link-modal"
+      tabindex="-1"
+      aria-labelledby="share-link-title"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="share-link-title">Share code</h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="share-link">Share link</label>
+            <input class="form-control" id="share-link" type="url" readonly />
+            <p id="share-link-status" role="status" class="mt-2 mb-0"></p>
+          </div>
+          <div class="modal-footer">
+            <a
+              class="btn btn-sm toolbar-btn toolbar-btn-quiet"
+              id="open-share-link"
+              target="_blank"
+              rel="noopener"
+              >Open link</a
+            >
+            <button
+              class="btn btn-sm toolbar-btn"
+              id="copy-share-link"
+              type="button"
+            >
+              Copy link
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <script src="/vendor/jquery.min.js"></script>
     <script src="/vendor/bootstrap.bundle.min.js"></script>
 
     <script src="/js/ppg-workspace.js"></script>
-    <script src="/js/ppg-editor.bundle.js?v=11"></script>
+    <script src="/js/ppg-editor.bundle.js?v=12"></script>
     <script type="module" src="/js/ppg-run.js"></script>
     <script type="module" src="/js/ppg-import.js"></script>
-    <script src="/js/ppg-share.js"></script>
+    <script src="/js/ppg-share-link.js"></script>
     <script src="/js/ppg-offline.js"></script>
   </body>
 </html>

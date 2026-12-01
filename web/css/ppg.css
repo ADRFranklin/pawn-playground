@@ -607,6 +607,32 @@ a {
   font-size: 12px;
 }
 
+.source-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.source-preview-label {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@container editor-pane (width < 420px) {
+  .source-identity:has(.source-preview-label:not([hidden])) {
+    align-items: start;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .source-identity .source-name {
+    max-width: 100%;
+  }
+}
+
 .source-name {
   min-width: 0;
   overflow: hidden;
@@ -1511,6 +1537,32 @@ a {
 .share-toast.share-toast-err {
   border-color: var(--accent-err);
   color: var(--accent-err);
+}
+
+#share-link-modal {
+  --bs-modal-bg: var(--surface);
+  --bs-modal-color: var(--text);
+  --bs-modal-border-color: var(--border);
+  --bs-modal-header-border-color: var(--border);
+  --bs-modal-footer-border-color: var(--border);
+  --bs-modal-header-padding: 8px 12px;
+  --bs-modal-padding: 12px;
+}
+
+#share-link-modal .btn-close {
+  filter: invert(1);
+}
+
+#share-link {
+  background: var(--recessed);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+#share-link-status,
+#save-preview-help {
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 /* ---- Program output (AMX runner) ----------------------------------------- */

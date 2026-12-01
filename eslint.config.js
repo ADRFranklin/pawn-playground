@@ -45,7 +45,7 @@ export default defineConfig([
       'web/js/ppg-editor.js',
       'web/js/ppg-workspace.js',
       'web/js/ppg-run.js',
-      'web/js/ppg-share.js',
+      'web/js/ppg-share-link.js',
     ],
     languageOptions: { globals: { $: 'readonly', bootstrap: 'readonly' } },
   },

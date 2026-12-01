@@ -756,7 +756,7 @@ test('Open in Playground transfers small and large edits from a sandboxed cross-
         current,
       );
       await expect(
-        preview.getByRole('button', { name: 'Save as document' }),
+        preview.getByRole('button', { name: 'Save copy' }),
       ).toBeVisible();
       expect(await preview.evaluate(() => window.opener === null)).toBe(true);
       await expect(preview).toHaveURL('http://127.0.0.1:7073/');
@@ -797,7 +797,7 @@ test('fragment imports work with the installed service worker and save only on r
   expect(await page.evaluate(() => localStorage.ppgDocuments)).toBe(
     savedBefore,
   );
-  await page.getByRole('button', { name: 'Save as document' }).click();
+  await page.getByRole('button', { name: 'Save copy' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.locator('#new-doc-name').fill('local.pwn');
   await page.locator('#new-doc-confirm').click();
@@ -960,9 +960,7 @@ test('the import landing bypasses stale full-app HTML and editor precache', asyn
     'after-upgrade.pwn',
   );
   await expect(page).toHaveURL('http://127.0.0.1:7073/');
-  await expect(
-    page.getByRole('button', { name: 'Save as document' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save copy' })).toBeVisible();
 });
 
 test('malformed imports are consumed and a shared link takes precedence', async ({
@@ -1008,9 +1006,7 @@ test('an imported preview with a saved filename stays distinct and can be explic
   await page.goto(
     '/open#import=' + encodePayload({ code, filename: 'demo' }, true),
   );
-  await expect(
-    page.getByRole('button', { name: 'Save as document' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save copy' })).toBeVisible();
   expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe(code);
   expect(
     await page.evaluate(() =>

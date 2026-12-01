@@ -251,9 +251,7 @@ test('public open creates a small unsaved preview and reports blocked and large 
   await page.getByRole('button', { name: 'Open source' }).click();
   const tab = await opened;
   await expect(tab.locator('#active-document-name')).toHaveText('opened.pwn');
-  await expect(
-    tab.getByRole('button', { name: 'Save as document' }),
-  ).toBeVisible();
+  await expect(tab.getByRole('button', { name: 'Save copy' })).toBeVisible();
   expect(await tab.evaluate(() => window.opener === null)).toBe(true);
   await tab.close();
 

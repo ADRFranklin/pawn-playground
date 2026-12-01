@@ -321,6 +321,7 @@ window.PPG = (function (self) {
     }[options.mode || 'create'];
     $('#new-doc-modal-label').text(labels[0]);
     $newDocConfirm.text(labels[1]);
+    $('#save-preview-help').prop('hidden', options.mode !== 'save');
     $newDocInput.val(options.document?.name || '').removeClass('is-invalid');
     $newDocTemplate
       .val('starter')
@@ -428,7 +429,7 @@ window.PPG = (function (self) {
     $('#active-document-name, #active-document-toggle')
       .text(current.name)
       .attr('title', current.name);
-    $('#save-preview').prop('hidden', !current.preview);
+    $('#save-preview, #source-preview-label').prop('hidden', !current.preview);
     const focused = document.activeElement;
     const focusedId = focused.closest('.document-row')?.dataset.docUid;
     const focusedAction = focused.dataset.docAction;
@@ -676,15 +677,18 @@ window.PPG = (function (self) {
       setActiveDocument(index > 0 ? index : findActiveDoc() || 1);
     }
     if (merged.conflicts.size) {
-      const notice = $('#document-sync-status').text(
+      showDocumentNotice(
         'Edits from both tabs were kept. Look for the conflict copy in Documents.',
       );
-      notice.addClass('visible');
-      clearTimeout(syncNoticeTimer);
-      syncNoticeTimer = setTimeout(function () {
-        notice.removeClass('visible').empty();
-      }, 5000);
     }
+  }
+
+  function showDocumentNotice(message) {
+    const notice = $('#document-sync-status').text(message).addClass('visible');
+    clearTimeout(syncNoticeTimer);
+    syncNoticeTimer = setTimeout(function () {
+      notice.removeClass('visible').empty();
+    }, 5000);
   }
 
   function saveDocuments() {
@@ -913,6 +917,7 @@ window.PPG = (function (self) {
         $app.trigger('documentChanged');
         saveDocuments();
         leaveSharedLink();
+        showDocumentNotice('Local copy created.');
       },
       { mode: 'save', excludeUid: preview.uid },
     );

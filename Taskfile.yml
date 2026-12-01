@@ -39,7 +39,7 @@ tasks:
       - web/js/pawn*-language.js
       - web/js/ppg-workspace.js
       - web/js/ppg-run.js
-      - web/js/ppg-share.js
+      - web/js/ppg-share-link.js
       - web/js/ppg-offline.js
       - web/js/pawn-*-worker.js
       - scripts/*.mjs

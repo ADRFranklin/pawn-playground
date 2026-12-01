@@ -29,6 +29,31 @@
   // ---- Share button --------------------------------------------------------
 
   const $shareBtn = $('#share-btn');
+  const dialog = document.getElementById('share-link-modal');
+  const modal = bootstrap.Modal.getOrCreateInstance(dialog);
+  const link = document.getElementById('share-link');
+  const openLink = document.getElementById('open-share-link');
+  const copyButton = document.getElementById('copy-share-link');
+  const copyStatus = document.getElementById('share-link-status');
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link.value);
+      copyStatus.textContent = 'Link copied.';
+    } catch {
+      copyStatus.textContent =
+        'Clipboard unavailable. Select and copy the link.';
+    }
+  }
+
+  copyButton.addEventListener('click', copyLink);
+  link.addEventListener('focus', () => link.select());
+  dialog.addEventListener('shown.bs.modal', () => link.focus());
+  dialog.addEventListener('hidden.bs.modal', () => {
+    if ($shareBtn.prop('disabled')) window.PPG.setEditorFocus();
+    else $shareBtn.trigger('focus');
+  });
+
   let $toast = null;
   let sharePending = false;
   function updateShareAvailability() {
@@ -101,19 +126,16 @@
         return res.json();
       })
       .then(function (data) {
-        const url = location.origin + data.url;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard
-            .writeText(url)
-            .then(function () {
-              showToast('Link copied: ' + url);
-            })
-            .catch(function () {
-              prompt('Copy this link:', url);
-            });
-        } else {
-          prompt('Copy this link:', url);
-        }
+        if (
+          typeof data.url !== 'string' ||
+          !/^\/s\/[A-Za-z0-9_-]+$/.test(data.url)
+        )
+          throw new Error('The server did not return a share link.');
+        link.value = location.origin + data.url;
+        openLink.href = link.value;
+        copyStatus.textContent = '';
+        modal.show();
+        return copyLink();
       })
       .catch(function (err) {
         showToast(

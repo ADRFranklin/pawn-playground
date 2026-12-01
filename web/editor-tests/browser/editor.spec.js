@@ -506,6 +506,123 @@ test('compiler menu resets when widening and Macros retains readable minimum hei
   expect((await listing.boundingBox()).height).toBeGreaterThanOrEqual(84);
 });
 
+test('a shared preview saves a local copy and keeps its new share link available', async ({
+  page,
+  request,
+}) => {
+  const originalCode = 'main() {}';
+  const editedCode = '#include <console>\nmain() { print("local edit"); }';
+  const original = await request.post('/api/share', {
+    data: { code: originalCode },
+  });
+  expect(original.ok()).toBe(true);
+  const { url: originalURL } = await original.json();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(text) {
+          if (!window.allowCopy)
+            throw new DOMException('Denied', 'NotAllowedError');
+          window.copiedShare = text;
+        },
+      },
+    });
+  });
+  const shares = [];
+  page.on('request', (sent) => {
+    if (
+      sent.method() === 'POST' &&
+      new URL(sent.url()).pathname === '/api/share'
+    )
+      shares.push(sent.postDataJSON());
+  });
+
+  await page.goto(originalURL);
+  const header = page.locator('.source-header');
+  await expect(
+    header.getByText('Shared preview', { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await page.evaluate((code) => window.PPG.setCurrentCode(code), editedCode);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.ppgDocuments ?? ''))
+    .not.toContain('local edit');
+
+  await header.getByRole('button', { name: 'Save copy' }).click();
+  const saveDialog = page.getByRole('dialog', { name: 'Save as document' });
+  await expect(
+    saveDialog.getByText('The copy stays in this browser.', { exact: false }),
+  ).toBeVisible();
+  const name = saveDialog.getByRole('textbox', { name: 'Document name' });
+  await name.fill('demo');
+  await saveDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    saveDialog.getByText('A document with that name already exists.'),
+  ).toBeVisible();
+  await name.fill('Local copy');
+  await saveDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    header.getByText('Shared preview', { exact: true }),
+  ).toBeHidden();
+  await expect(
+    header.getByRole('button', { name: 'Local copy' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Local copy created.' }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.waitForFunction(() =>
+    localStorage.ppgDocuments?.includes('local edit'),
+  );
+  await page.reload();
+  await expect(
+    header.getByRole('button', { name: 'Local copy' }),
+  ).toBeVisible();
+
+  const share = page.getByRole('button', { name: 'Share code via link' });
+  await share.click();
+  const dialog = page.getByRole('dialog', { name: 'Share code' });
+  const status = dialog.getByRole('status');
+  await expect(status).toHaveText(
+    'Clipboard unavailable. Select and copy the link.',
+  );
+  const link = dialog.getByRole('textbox', { name: 'Share link' });
+  await expect(link).toBeFocused();
+  const url = await link.inputValue();
+  expect(url).not.toContain(originalURL);
+  await expect(dialog.getByRole('link', { name: 'Open link' })).toHaveAttribute(
+    'href',
+    url,
+  );
+
+  await page.evaluate(() => {
+    window.allowCopy = true;
+  });
+  await dialog.getByRole('button', { name: 'Copy link' }).click();
+  await expect(status).toHaveText('Link copied.');
+  expect(await page.evaluate(() => window.copiedShare)).toBe(url);
+  const opened = page.context().waitForEvent('page');
+  await dialog.getByRole('link', { name: 'Open link' }).click();
+  const shared = await opened;
+  await shared.waitForURL(url);
+  await expect(
+    shared.getByText('Shared preview', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    shared.getByRole('textbox', { name: 'Pawn source code' }),
+  ).toContainText('local edit');
+  await shared.close();
+  expect(shares).toEqual([{ code: editedCode }]);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  expect(
+    await (
+      await request.get('/api/share/' + originalURL.split('/').at(-1))
+    ).json(),
+  ).toEqual({ code: originalCode });
+});
+
 test('shared code opens as a runnable preview and saves as a separate document', async ({
   browser,
   baseURL,
@@ -539,7 +656,7 @@ test('shared code opens as a runnable preview and saves as a separate document',
     expect(await readDocuments()).toEqual([
       ['demo', 'main() { /* original draft */ }'],
     ]);
-    await page.getByRole('button', { name: 'Save as document' }).click();
+    await page.getByRole('button', { name: 'Save copy' }).click();
     await page.locator('#new-doc-name').fill('shared copy');
     await page.locator('#new-doc-confirm').click();
     await expect.poll(readDocuments).toEqual([
@@ -1454,7 +1571,7 @@ test('a short phone keeps the shared document name visible with both contextual 
     const actions = page.getByRole('button', { name: 'Document actions' });
     await expect(actions).toBeInViewport({ ratio: 1 });
     await actions.click();
-    const save = page.getByRole('button', { name: 'Save as document' });
+    const save = page.getByRole('button', { name: 'Save copy' });
     await expect(save).toBeVisible();
     await page.setViewportSize({ width: 650, height: 230 });
     await expect(save).toBeInViewport({ ratio: 1 });
