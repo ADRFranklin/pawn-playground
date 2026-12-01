@@ -1454,6 +1454,10 @@ test('the narrow toolbar keeps Share above the compiler outputs', async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 650 });
   await page.goto('/');
+  await page.addStyleTag({
+    content:
+      '@media (max-width: 340px) { .toolbar .toolbar-btn { letter-spacing: 1.5px; } }',
+  });
   const outputs = page.getByRole('button', { name: 'Compiler outputs' });
   const menu = page.locator('#compiler-actions');
   const share = page.getByRole('button', { name: 'Share code via link' });

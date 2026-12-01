@@ -2052,6 +2052,13 @@ a:focus-visible,
   }
 }
 
+@media (max-width: 340px) {
+  .toolbar .toolbar-left > .toolbar-btn,
+  .toolbar .compiler-menu-toggle {
+    padding-inline: 6px;
+  }
+}
+
 @media (width < 390px) and (max-height: 280px) {
   .toolbar .toolbar-left > .toolbar-btn,
   .toolbar .compiler-menu-toggle {
