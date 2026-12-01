@@ -8,6 +8,26 @@ import (
 	"testing"
 )
 
+func TestWorkspaceAssetsBypassHTTPReuse(t *testing.T) {
+	handler, err := routes(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/sw.js", "/js/ppg-workspace.js"} {
+		t.Run(path, func(t *testing.T) {
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", response.Code)
+			}
+			if got := response.Header().Get("Cache-Control"); got != "no-cache, no-store, must-revalidate" {
+				t.Errorf("Cache-Control = %q, want no-cache, no-store, must-revalidate", got)
+			}
+		})
+	}
+}
+
 func TestGzipNegotiation(t *testing.T) {
 	const body = "Pawn Playground"
 	handler := gzipHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -76,7 +76,10 @@ func routes(db *store.Store, developmentOrigin string) (http.Handler, error) {
 		http.ServeFileFS(w, r, webfiles.FS, "js/ppg-editor.bundle.js")
 	})
 	mux.Handle("/wasm/", http.StripPrefix("/wasm/", noCacheHandler(http.FileServer(http.FS(wasmfiles.FS)))))
-	mux.Handle("/", gzipHandler(http.FileServer(http.FS(webfiles.FS))))
+	static := gzipHandler(http.FileServer(http.FS(webfiles.FS)))
+	mux.Handle("/sw.js", noCacheHandler(static))
+	mux.Handle("/js/ppg-workspace.js", noCacheHandler(static))
+	mux.Handle("/", static)
 
 	return securityHeaders(mux), nil
 }

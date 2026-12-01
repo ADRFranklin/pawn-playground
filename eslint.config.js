@@ -43,7 +43,7 @@ export default defineConfig([
   {
     files: [
       'web/js/ppg-editor.js',
-      'web/js/ppg-gui.js',
+      'web/js/ppg-workspace.js',
       'web/js/ppg-run.js',
       'web/js/ppg-share.js',
     ],

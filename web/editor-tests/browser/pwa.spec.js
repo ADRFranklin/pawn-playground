@@ -80,6 +80,12 @@ test('installable metadata and locally served resources support a cold offline c
   );
   await page.reload();
   await expect(page.locator('.cm-editor')).toBeVisible();
+  const services = page.getByRole('button', { name: 'open.mp services' });
+  await services.click();
+  await expect(
+    page.getByRole('navigation', { name: 'open.mp services' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.PPG.getCurrentCode())).toBe(code);
   await page.locator('#run').click();
   await expect(page.locator('#compile-status')).toHaveText('Done', {
@@ -94,6 +100,7 @@ test('installable metadata and locally served resources support a cold offline c
     const cache = await caches.open(names[0]);
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
+  expect(cached).toContain('/js/ppg-workspace.js');
   expect(cached).toContain('/wasm/pawncc.data');
   expect(cached).toContain('/wasm/pawnrun.wasm');
   expect(cached.some((path) => path.startsWith('/api/'))).toBe(false);

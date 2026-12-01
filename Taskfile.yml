@@ -37,7 +37,7 @@ tasks:
       - web/js/ppg-editor-theme.js
       - web/js/ppg-language.js
       - web/js/pawn*-language.js
-      - web/js/ppg-gui.js
+      - web/js/ppg-workspace.js
       - web/js/ppg-run.js
       - web/js/ppg-share.js
       - web/js/ppg-pwa.js
