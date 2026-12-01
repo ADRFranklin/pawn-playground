@@ -56,7 +56,13 @@ compiler-wasm:
               /compiler/wasm-build/pawnrun.wasm \
               /wasm-out/
 
-    SAVE ARTIFACT /wasm-out /wasm AS LOCAL web/wasm
+    SAVE ARTIFACT /wasm-out /wasm
+    # Export files individually to preserve handwritten Go source in web/wasm.
+    SAVE ARTIFACT /wasm-out/pawncc.js /pawncc.js AS LOCAL web/wasm/pawncc.js
+    SAVE ARTIFACT /wasm-out/pawncc.wasm /pawncc.wasm AS LOCAL web/wasm/pawncc.wasm
+    SAVE ARTIFACT /wasm-out/pawncc.data /pawncc.data AS LOCAL web/wasm/pawncc.data
+    SAVE ARTIFACT /wasm-out/pawnrun.js /pawnrun.js AS LOCAL web/wasm/pawnrun.js
+    SAVE ARTIFACT /wasm-out/pawnrun.wasm /pawnrun.wasm AS LOCAL web/wasm/pawnrun.wasm
 
 editor:
     FROM node:22-alpine
@@ -120,4 +126,7 @@ docker:
     HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
         CMD wget -qO- http://localhost:7070/ > /dev/null || exit 1
 
-    SAVE IMAGE --push ghcr.io/adrfranklin/pawn-playground:$TAG
+    ENTRYPOINT ["/app/server"]
+    CMD ["--addr", ":7070", "--db", "/data/playground.db"]
+
+    SAVE IMAGE ghcr.io/adrfranklin/pawn-playground:$TAG

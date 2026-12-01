@@ -20,6 +20,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Task
+        uses: go-task/setup-task@v1
+        with:
+          version: '3.49.1'
+
+      - name: Install quality tools and Chromium
+        run: |
+          task tools:go
+          task editor
+          npx playwright install --with-deps chromium
+
+      - name: Verify repository
+        run: task check
+
       - name: Set up Earthly
         uses: earthly/actions-setup@v1
         with:
@@ -33,11 +58,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Test
-        run: earthly +test
-
       - name: Determine image tag
-        if: github.event_name == 'push'
         id: meta
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
@@ -46,11 +67,15 @@ jobs:
             echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build image
-        if: github.event_name == 'pull_request'
-        run: earthly --no-output +docker
-
-      - name: Build and push image
-        if: github.event_name == 'push'
+      - name: Build and smoke-test image
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          earthly --push --no-output --build-arg TAG=${{ steps.meta.outputs.tag }} +docker
+          earthly --build-arg "TAG=$IMAGE_TAG" +docker
+          bash scripts/smoke-image.sh "ghcr.io/adrfranklin/pawn-playground:$IMAGE_TAG"
+
+      - name: Push verified image
+        if: github.event_name == 'push'
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        run: docker push "ghcr.io/adrfranklin/pawn-playground:$IMAGE_TAG"
