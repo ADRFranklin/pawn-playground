@@ -38,7 +38,9 @@ jobs:
 
       - name: Install quality tools and Chromium
         run: |
+          export GOBIN="$RUNNER_TEMP/go-tools"
           task tools:go
+          echo "$GOBIN" >> "$GITHUB_PATH"
           task editor
           npx playwright install --with-deps chromium
 

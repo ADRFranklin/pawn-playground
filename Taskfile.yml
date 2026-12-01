@@ -120,7 +120,9 @@ tasks:
   go-quality-version:
     internal: true
     preconditions:
-      - sh: test "$(golangci-lint version --short)" = "{{.GOLANGCI_LINT_VERSION}}"
+      - sh: |
+          version=$(golangci-lint version --short) &&
+            test "v${version#v}" = "{{.GOLANGCI_LINT_VERSION}}"
         msg: Run task tools:go and put Go's bin directory on PATH.
 
   lint:
