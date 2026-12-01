@@ -304,6 +304,8 @@ test('a late build never marks the revised source with its diagnostics', async (
   await expect(
     page.getByRole('button', { name: /demo:1.*old_code/ }),
   ).toBeDisabled();
-  await expect(page.getByText('Result from an earlier edit')).toBeVisible();
+  await expect(page.locator('#panel-build .result-note')).toHaveText(
+    'Source changed. Run or Compile to refresh diagnostics.',
+  );
   await expect(page.locator('.cm-lintRange-error')).toHaveCount(0);
 });

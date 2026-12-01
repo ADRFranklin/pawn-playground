@@ -20,6 +20,7 @@ window.PPG = (function (self) {
   );
   const $status = $('#compile-status');
   const $viewOutput = $('#view-output');
+  const $returnDiagnostic = $('#return-diagnostic');
   const $buildBadge = $('#build-tab-badge');
   const $macroStepper = $output.find('.macro-stepper');
   const documents = new Map();
@@ -33,6 +34,7 @@ window.PPG = (function (self) {
   const panels = new Map(
     $tabs.toArray().map(function (tab) {
       const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      const empty = panel.querySelector('.result-empty');
       return [
         tab.dataset.tab,
         {
@@ -41,7 +43,8 @@ window.PPG = (function (self) {
           content: panel.querySelector('pre'),
           gutter: panel.querySelector('.output-gutter'),
           note: panel.querySelector('.result-note'),
-          empty: panel.querySelector('.result-empty'),
+          empty,
+          idleText: empty.textContent.trim(),
         },
       ];
     }),
@@ -152,7 +155,11 @@ window.PPG = (function (self) {
       );
       restoreBuildStatus();
     })
-    .on('sourceChanged', updateNotes);
+    .on('sourceChanged', function () {
+      const source = self.getCurrentCode();
+      updateNotes(source);
+      restoreBuildStatus(source);
+    });
 
   $status.text('ready').addClass('ok');
 
@@ -175,6 +182,7 @@ window.PPG = (function (self) {
     const source = self.getCurrentCode();
     const results = resultsFor(id);
     const action = {
+      source,
       status: 'Compiling…',
       tone: '',
       tabRevision: tabRevision,
@@ -427,15 +435,23 @@ window.PPG = (function (self) {
 
   function setDiagnosticReturn(button) {
     diagnosticReturn = button;
-    $('#return-diagnostic').prop('hidden', !button);
+    $returnDiagnostic.prop('hidden', !button);
+    if (button) updateDiagnosticReturnLabel();
   }
 
-  $('#return-diagnostic').on('click', function () {
+  function updateDiagnosticReturnLabel() {
+    const label = diagnosticReturn.disabled
+      ? 'Back to build'
+      : 'Back to diagnostic';
+    if ($returnDiagnostic.text() !== label) $returnDiagnostic.text(label);
+  }
+
+  $returnDiagnostic.on('click', function () {
     if (!diagnosticReturn) return;
     const button = diagnosticReturn;
     setDiagnosticReturn(null);
     activateTab('build', true);
-    button.focus();
+    (button.disabled ? panels.get('build').element : button).focus();
   });
 
   const resultTools = outputElement('.result-tools');
@@ -776,31 +792,37 @@ window.PPG = (function (self) {
     );
   }
 
-  function restoreBuildStatus() {
+  function restoreBuildStatus(source = self.getCurrentCode()) {
     const results = resultsFor(documentId);
     const build = results.build;
-    const count = build && (build.errors || build.warnings);
+    const count = build?.source === source && (build.errors || build.warnings);
     $buildBadge
       .text(count || '')
       .toggleClass('visible', !!count)
       .toggleClass('tab-badge-warn', !!count && !build.errors);
     updateTabOverflow();
     const status = results.latestAction;
+    const stale = status?.tone && status.source !== source;
+    const label = stale ? 'Source changed' : (status?.status ?? 'ready');
     $status
       .removeClass('ok err warn')
-      .addClass(status ? status.tone : 'ok')
-      .text(status ? status.status : 'ready');
+      .addClass(stale ? '' : (status?.tone ?? 'ok'));
+    if ($status.text() !== label) $status.text(label);
   }
 
-  function updateNotes() {
+  function updateNotes(source = self.getCurrentCode()) {
     const results = resultsFor(documentId);
-    const source = self.getCurrentCode();
     panels.forEach(function (panel, name) {
       const result = results[name];
       const stale = !!result && result.source !== source;
       const note = [];
       if (result?.truncated) note.push('Output truncated');
-      if (stale) note.push('Result from an earlier edit');
+      if (stale)
+        note.push(
+          name === 'build'
+            ? 'Source changed. Run or Compile to refresh diagnostics.'
+            : 'Result from an earlier edit',
+        );
       if (result?.status && result.action !== results.latestAction)
         note.push(result.status);
       panel.note.hidden = note.length === 0;
@@ -809,6 +831,7 @@ window.PPG = (function (self) {
     $output
       .find('.build-diagnostics button')
       .prop('disabled', !!results.build && results.build.source !== source);
+    if (diagnosticReturn) updateDiagnosticReturnLabel();
   }
 
   function renderPanel(name, result) {
@@ -821,7 +844,7 @@ window.PPG = (function (self) {
     panel.empty.hidden = !!result && !!result.text.trim();
     panel.empty.textContent = result
       ? 'No results to display.'
-      : 'No results yet.';
+      : panel.idleText;
     if (name === 'build') renderDiagnostics(result);
     if (name === 'macros')
       $macroStepper.prop('hidden', !result?.replacements?.length);
@@ -877,8 +900,8 @@ window.PPG = (function (self) {
             if ($output.hasClass('output-overlay')) {
               saveScroll();
               self.setOutputExpanded(false);
-              setDiagnosticReturn(this);
             }
+            setDiagnosticReturn(this);
             self.goToSourceLine(item.line);
           })
           .appendTo($entry);

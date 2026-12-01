@@ -291,7 +291,7 @@ test('results survive tool and document changes, and diagnostics navigate to the
   await page.evaluate(() => window.PPG.setCurrentCode('main() {}'));
   await expect(diagnostic).toBeDisabled();
   await expect(page.locator('#panel-build .result-note')).toHaveText(
-    'Result from an earlier edit',
+    'Source changed. Run or Compile to refresh diagnostics.',
   );
   await page.getByRole('link', { name: 'demo' }).click();
   expect((await listing.textContent()) === listingText).toBe(true);
@@ -634,6 +634,65 @@ test('jumping from an overlay reveals the source and returns to the same diagnos
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     'unknown_function',
   );
+});
+
+test('Run diagnostics distinguish edited source from the next successful result', async ({
+  page,
+}) => {
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  const status = page.locator('#compile-status');
+  const editor = page.getByRole('textbox', { name: 'Pawn source code' });
+  const build = page.getByRole('tabpanel', { name: /Build/ });
+  const badge = page.locator('#build-tab-badge');
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 230 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.locator('#panel-output .result-empty')).toHaveText(
+      'Run to see program output.',
+    );
+    await page.evaluate(() =>
+      window.PPG.setCurrentCode(
+        '#include <console>\nmain() {\n    unknown_function("fixed");\n}',
+      ),
+    );
+    await run.click();
+    await expect(status).toHaveText('1 error');
+    await expect(badge).toHaveText('1');
+    if (viewport.height === 230)
+      await page.getByRole('button', { name: 'View output' }).click();
+
+    const diagnostic = build.getByRole('button', {
+      name: /demo:3.*unknown_function/,
+    });
+    await diagnostic.click();
+    await expect(editor).toBeFocused();
+    await expect(page.locator('.cm-activeLine')).toContainText(
+      'unknown_function',
+    );
+    await editor.press('Shift+End');
+    await page.keyboard.insertText('    print("fixed");');
+    await expect(page.locator('.cm-activeLine')).toContainText(
+      'print("fixed")',
+    );
+    await expect(status).toHaveText('Source changed');
+    await expect(badge).toBeHidden();
+
+    await page.getByRole('button', { name: 'Back to build' }).click();
+    await expect(build).toBeFocused();
+    await expect(diagnostic).toBeDisabled();
+    await expect(build.locator('.result-note')).toHaveText(
+      'Source changed. Run or Compile to refresh diagnostics.',
+    );
+
+    await run.click();
+    await expect(status).toHaveText('Done');
+    await expect(page.locator('.program-output')).toHaveText('fixed');
+    await expect(page.locator('.cm-lintRange-error')).toHaveCount(0);
+  }
 });
 
 test('a late compiler result preserves the current tab and focus', async ({
