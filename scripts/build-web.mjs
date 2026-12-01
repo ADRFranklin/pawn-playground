@@ -69,7 +69,13 @@ const embedOptions = {
   format: 'esm',
   outfile: 'web/js/ppg-embed.bundle.js',
 };
-await Promise.all([build(options), build(embedOptions)]);
+const sdkOptions = {
+  ...options,
+  entryPoints: ['web/js/ppg-sdk.js'],
+  format: 'esm',
+  outfile: 'web/js/ppg-sdk.bundle.js',
+};
+await Promise.all([build(options), build(embedOptions), build(sdkOptions)]);
 await import('./build-pwa.mjs');
 if (process.argv.includes('--watch')) {
   // Go embeds built files, so restart the server after a watched rebuild.
@@ -87,8 +93,11 @@ if (process.argv.includes('--watch')) {
       },
     ],
   });
-  const embed = await context(embedOptions);
-  await Promise.all([compiler.watch(), embed.watch()]);
+  const [embed, sdk] = await Promise.all([
+    context(embedOptions),
+    context(sdkOptions),
+  ]);
+  await Promise.all([compiler.watch(), embed.watch(), sdk.watch()]);
   console.log(
     'Watching editor sources. Restart the Go server to use rebuilt assets.',
   );

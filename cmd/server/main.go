@@ -60,6 +60,7 @@ func routes(db *store.Store, developmentOrigin string) (http.Handler, error) {
 	if err := registerEmbed(mux, developmentOrigin); err != nil {
 		return nil, fmt.Errorf("configure embed: %w", err)
 	}
+	registerSDK(mux)
 
 	// Share API.
 	mux.HandleFunc("/api/share", func(w http.ResponseWriter, r *http.Request) {

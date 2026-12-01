@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Pawn Playground SDK fixture</title>
+  <main>
+    <h1>Pawn Playground SDK</h1>
+    <div id="run"></div>
+    <div id="compile"></div>
+    <div id="manual"></div>
+    <button id="theme" type="button">Dark theme</button>
+    <button id="replace" type="button">Replace source</button>
+    <button id="recreate" type="button">Recreate example</button>
+    <button id="open" type="button">Open source</button>
+    <a id="direct">Direct iframe URL</a>
+    <div id="lazy" style="margin-top: 150vh">
+      <pre><code>main() {}</code></pre>
+    </div>
+  </main>
+  <script type="module">
+    import { embed, embedURL, open } from 'http://127.0.0.1:7073/v1/embed.js';
+
+    const code = '#include <console>\nmain() { print("Hello from the SDK"); }';
+    const events = [];
+    const managed = {
+      code,
+      editable: true,
+      clipboard: true,
+      filename: 'sdk.pwn',
+      height: 240,
+      onExecution: (event) => events.push(event),
+    };
+    const start = () => embed('#run', managed);
+    const demo = { embed, embedURL, open, events };
+    window.sdkDemo = demo;
+
+    if (!new URLSearchParams(location.search).has('manual')) {
+      demo.run = start();
+      demo.compile = embed(document.getElementById('compile'), {
+        code: 'main() {}',
+        actions: 'compile',
+      });
+      document.getElementById('theme').onclick = () =>
+        demo.run.setTheme('dark');
+      document.getElementById('replace').onclick = () =>
+        demo.run.setSource('main() {}', 'replacement.pwn');
+      document.getElementById('recreate').onclick = () => {
+        demo.run.dispose();
+        demo.run = start();
+      };
+      document.getElementById('open').onclick = () =>
+        open({ code, filename: 'opened.pwn' }).catch((error) => {
+          demo.openError = error.message;
+        });
+      document.getElementById('direct').href = embedURL({
+        code,
+        filename: 'direct.pwn',
+      });
+      const lazy = document.getElementById('lazy');
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer.disconnect();
+          lazy.replaceChildren();
+          demo.lazy = embed(lazy, { code: 'main() {}' });
+        },
+        { rootMargin: '150px' },
+      );
+      observer.observe(lazy);
+    }
+  </script>
+</html>
