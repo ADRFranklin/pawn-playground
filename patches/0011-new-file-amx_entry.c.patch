@@ -1,6 +1,6 @@
 --- /dev/null
 +++ /tmp/amx_entry.c
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,110 @@
 +/*
 + * amx_entry.c — Emscripten entry point for the Pawn AMX runner.
 + *
@@ -9,9 +9,9 @@
 + * and runs the script's main() entry point.
 + *
 + * All print/printf output flows through Emscripten's stdout, which the worker
-+ * captures via the `print` module option — no additional output buffer needed.
++ * captures through bounded stdout and stderr handlers.
 + *
-+ * Build with CMakeLists.txt (EMSCRIPTEN target) via `task compiler:wasm`.
++ * Build with `earthly +compiler-wasm`.
 + */
 +
 +#include <emscripten.h>
@@ -32,9 +32,6 @@
 +extern int AMXEXPORT AMXAPI amx_FloatInit(AMX *amx);
 +extern int AMXEXPORT AMXAPI amx_FloatCleanup(AMX *amx);
 +
-+/* Maximum execution steps before we consider the script hung. */
-+#define MAX_EXEC_STEPS 10000000
-+
 +/*
 + * wasm_execute(data, len)
 + *
@@ -42,8 +39,7 @@
 + *   len  — byte count
 + *
 + * Returns an AMX error code (0 = clean exit, see amx.h AMX_ERR_*).
-+ * All print() / printf() output goes to Emscripten stdout and is captured
-+ * by the worker's `print` hook.
++ * Infinite loops are stopped by terminating the worker at its deadline.
 + */
 +EMSCRIPTEN_KEEPALIVE
 +int wasm_execute(const void *data, int len)
@@ -53,8 +49,19 @@
 +    return AMX_ERR_PARAMS;
 +  }
 +
-+  /* amx_Init() treats the program buffer as writable, so we need our own copy. */
-+  void *prog = malloc((size_t)len);
++  AMX_HEADER header;
++  if ((size_t)len < sizeof(header)) return AMX_ERR_FORMAT;
++  memcpy(&header, data, sizeof(header));
++  if (header.magic != AMX_MAGIC || header.size < (int)sizeof(header) ||
++      header.size > len || header.cod < (int)sizeof(header) ||
++      header.dat < header.cod || header.hea < header.dat ||
++      header.stp < header.hea || header.stp - header.hea < (int)sizeof(cell)) {
++    return AMX_ERR_FORMAT;
++  }
++
++  /* AMX uses the writable image through STP, beyond the bytes in the file. */
++  size_t image_size = (size_t)(header.stp > len ? header.stp : len);
++  void *prog = calloc(1, image_size);
 +  if (!prog) {
 +    fprintf(stderr, "wasm_execute: out of memory\n");
 +    return AMX_ERR_MEMORY;

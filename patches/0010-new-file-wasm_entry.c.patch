@@ -1,16 +1,16 @@
 --- /dev/null
 +++ /tmp/wasm_entry.c
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,89 @@
 +/*
 + * wasm_entry.c — Emscripten entry point for the Pawn compiler.
 + *
 + * Exposes a single C function `wasm_compile` that the JS Web Worker calls via
-+ * ccall/cwrap.  All I/O is handled through Emscripten's virtual MEMFS:
++ * ccall. Files are handled through Emscripten's virtual MEMFS:
 + *   - Source is written to /input.p
-+ *   - Output AMX (ignored) and .lst/.asm files are read back from MEMFS
++ *   - The worker reads AMX, listing, or assembly artifacts from MEMFS
 + *   - Include files are preloaded into /include at link time
 + *
-+ * Build with CMakeLists.txt (EMSCRIPTEN target) via `task compiler:wasm`.
++ * Build with `earthly +compiler-wasm`.
 + */
 +
 +#include <emscripten.h>
@@ -25,7 +25,7 @@
 +/*
 + * wasm_compile(source, source_len, mode)
 + *
-+ *   mode 0 — default (LST output)
++ *   mode 0 — default (AMX output)
 + *   mode 1 — LST only   (-l flag)
 + *   mode 2 — ASM only   (-a flag)
 + *   mode 3 — Macro substitution output (-l -m flags)
@@ -33,7 +33,8 @@
 + * Returns the pawncc exit code (0 = success, non-zero = errors).
 + *
 + * Output files written by the compiler into MEMFS:
-+ *   /output.lst  — listing file (modes 0, 1, 3)
++ *   /output.amx  — bytecode (mode 0)
++ *   /output.lst  — listing file (modes 1, 3)
 + *   /output.asm  — assembly output (mode 2)
 + *
 + * Caller reads those files back via FS.readFile('/output.lst', ...).
@@ -41,10 +42,7 @@
 +EMSCRIPTEN_KEEPALIVE
 +int wasm_compile(const char *source, int source_len, int mode)
 +{
-+  /* Write source into virtual FS.
-+   * Use strlen() instead of source_len: ccall encodes the JS string as UTF-8,
-+   * so the byte count may differ from the JS .length (e.g. non-ASCII chars
-+   * like em-dash are 1 JS char but 3 UTF-8 bytes).  strlen() is always right. */
++  /* The worker supplies a NUL-terminated UTF-8 string in WASM memory. */
 +  FILE *fin = fopen("/input.p", "w");
 +  if (!fin) return 1;
 +  fwrite(source, 1, strlen(source), fin);
