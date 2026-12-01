@@ -1992,6 +1992,11 @@ a:focus-visible,
     gap: 6px;
   }
 
+  .toolbar,
+  .toolbar-left {
+    flex-wrap: wrap;
+  }
+
   .toolbar-compiler {
     margin-inline-start: auto;
     padding-inline-start: 0;

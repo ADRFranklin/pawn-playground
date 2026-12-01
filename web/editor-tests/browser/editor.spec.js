@@ -1492,9 +1492,23 @@ test('the narrow toolbar keeps Share above the compiler outputs', async ({
 
   await share.focus();
   await page.setViewportSize({ width: 940, height: 650 });
+  await expect(page.locator('.app-navbar .toolbar')).toBeVisible();
   await expect(share).toBeFocused();
   await page.setViewportSize({ width: 320, height: 650 });
+  await expect(page.locator('.app-navbar + .toolbar')).toBeVisible();
   await expect(share).toBeFocused();
+
+  await page.addStyleTag({
+    content: '.toolbar .toolbar-btn { letter-spacing: 4px; }',
+  });
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  expect((await outputs.boundingBox()).y).toBeGreaterThan(
+    (await run.boundingBox()).y,
+  );
+  await expect(outputs).toBeInViewport({ ratio: 1 });
+  await outputs.press('ArrowDown');
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('button').first()).toBeFocused();
 });
 
 test('Shortcuts keeps key combinations together on desktop and scrolls on short phones', async ({
