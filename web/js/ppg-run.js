@@ -19,11 +19,13 @@ window.PPG = (function (self) {
     '#run,#compile,#compile-lst,#compile-asm,#compile-macros',
   );
   const $status = $('#compile-status');
+  const $viewOutput = $('#view-output');
   const $buildBadge = $('#build-tab-badge');
   const $macroStepper = $output.find('.macro-stepper');
   const documents = new Map();
   let documentId = self.getCurrentDocumentId();
   let activeTab = 'output';
+  let unreadTab;
   let tabRevision = 0;
   let diagnosticReturn = null;
   let compilingDocument = null;
@@ -109,6 +111,11 @@ window.PPG = (function (self) {
     result.top = scroller.scrollTop;
     result.left = scroller.scrollLeft;
   }
+
+  $viewOutput.on('click', function () {
+    activateTab(unreadTab, true);
+    outputElement('.output-toggle').focus();
+  });
 
   $app.on('outputCollapsing', saveScroll);
   $app.on('outputExpanded', function () {
@@ -406,6 +413,10 @@ window.PPG = (function (self) {
 
   function updateResultIndicators() {
     const results = resultsFor(documentId);
+    unreadTab = results[activeTab]?.unread
+      ? activeTab
+      : [...panels.keys()].find((name) => results[name]?.unread);
+    $viewOutput.prop('hidden', !unreadTab);
     $tabs.each(function () {
       const unread = !!results[this.dataset.tab]?.unread;
       $(this)

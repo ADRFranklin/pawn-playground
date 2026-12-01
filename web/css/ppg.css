@@ -284,6 +284,15 @@ a {
   gap: 8px;
 }
 
+#view-output {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.app:not(:has(.output-overlay.output-collapsed)) #view-output {
+  display: none;
+}
+
 .network-status {
   display: inline-flex;
   align-items: center;
@@ -605,7 +614,7 @@ a {
   white-space: nowrap;
 }
 
-#active-document-toggle {
+#active-document-toggle:not(:focus) {
   display: none;
 }
 
@@ -1061,10 +1070,6 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.sidebar-close {
-  display: none;
 }
 
 .output-header {
@@ -1843,12 +1848,13 @@ a:focus-visible,
   }
 }
 
-@media (max-width: 767px) {
+@media (width < 900px) {
   #active-document-name {
     display: none;
   }
 
-  #active-document-toggle {
+  #active-document-toggle,
+  #active-document-toggle:not(:focus) {
     display: inline-block;
     text-align: start;
   }
@@ -2025,6 +2031,55 @@ a:focus-visible,
   }
 }
 
+@media (max-height: 280px) {
+  #new-doc-modal .modal-dialog {
+    --bs-modal-margin: 6px;
+  }
+
+  #new-doc-modal :is(.modal-header, .modal-footer) {
+    padding-block: 6px;
+  }
+
+  .editor-settings .dropdown-menu.show {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 220px;
+    max-height: calc(100dvh - 116px);
+  }
+
+  .editor-settings .dropdown-menu :is(#wrap-lines, .dropdown-header) {
+    grid-column: 1 / -1;
+  }
+
+  .editor-settings .dropdown-menu hr {
+    display: none;
+  }
+
+  .editor-settings .dropdown-header {
+    padding-block: 1px;
+    line-height: 1.25;
+  }
+
+  .editor-settings .dropdown-menu .dropdown-item {
+    padding-block: 3px;
+    line-height: 1.25;
+  }
+
+  .output.output-overlay:has(.result-search:not([hidden])):has(
+      #stop-execution-results[hidden]
+    )
+    .output-header {
+    display: none;
+  }
+
+  .output.output-overlay:has(.result-search:not([hidden]))
+    .result-tools
+    button {
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2095,7 +2150,13 @@ a:focus-visible,
   margin: 8px 0 0;
 }
 
-@media (width < 768px) and (height > 280px) {
+@media (width <= 820px) and (height > 280px),
+  (pointer: coarse) and (height > 280px) {
+  .toolbar .toolbar-left > .toolbar-btn,
+  .toolbar .compiler-menu-toggle {
+    min-height: 40px;
+  }
+
   #open-document-picker,
   #editor-settings {
     min-width: 36px;

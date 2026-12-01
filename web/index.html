@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/pawn-180.png" />
     <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
     <link rel="stylesheet" href="/vendor/bootstrap-icons.css" />
-    <link rel="stylesheet" href="/css/ppg.css?v=29" />
+    <link rel="stylesheet" href="/css/ppg.css?v=30" />
   </head>
 
   <body>
@@ -707,6 +707,15 @@
           >
             Stop
           </button>
+          <button
+            class="shortcut-toggle"
+            id="view-output"
+            type="button"
+            aria-controls="compiler-results"
+            hidden
+          >
+            View output
+          </button>
           <span id="network-status" class="network-status" role="status" hidden>
             <i class="bi bi-wifi-off" aria-hidden="true"></i> Offline
             <span class="visually-hidden"
@@ -863,7 +872,7 @@
       aria-labelledby="new-doc-modal-label"
       aria-hidden="true"
     >
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content" id="new-doc-form" novalidate>
           <div class="modal-header">
             <h5 class="modal-title" id="new-doc-modal-label">

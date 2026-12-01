@@ -114,7 +114,7 @@ window.PPG = (function (self) {
   let expandedOutputWidth = Number(localStorage.outputWidth);
   const workspace = output.parentElement;
   let collapseRevision = 0;
-  const desktop = window.matchMedia('(min-width: 768px)');
+  const desktop = window.matchMedia('(min-width: 900px)');
   let expandedOutputHeight =
     Number(localStorage.outputHeight) || Math.round(window.innerHeight * 0.24);
   let outputExpanded;
@@ -291,11 +291,19 @@ window.PPG = (function (self) {
         sidebarTrigger.focus();
     });
   desktop.addEventListener('change', function () {
-    const sidebarHadFocus = sidebar.contains(document.activeElement);
+    const active = document.activeElement;
+    const sidebarHadFocus = sidebar.contains(active);
+    const drawerTriggerHadFocus = active === documentToggle;
     setSidebarOpen(false);
     updateSidebarLayout();
-    if (sidebarHadFocus && (!desktop.matches || !desktopSidebarVisible))
+    if (desktop.matches && drawerTriggerHadFocus) {
+      document.getElementById('open-document-picker').focus();
+    } else if (
+      sidebarHadFocus &&
+      (active === sidebarClose || !desktop.matches || !desktopSidebarVisible)
+    ) {
       sidebarToggle.focus();
+    }
   });
   updateSidebarLayout();
 

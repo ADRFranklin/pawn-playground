@@ -402,13 +402,83 @@ test('short viewports retain editing space and let users open results on demand'
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const editor = page.locator('.editor');
   expect((await editor.boundingBox()).height).toBeGreaterThanOrEqual(45);
-  await toggle.click();
+  await page.getByRole('button', { name: 'View output' }).click();
   await expect(page.locator('.program-output')).toContainText('Hello, world!');
+  await expect(toggle).toBeFocused();
   const output = await page.locator('.output').boundingBox();
   const status = await page.locator('.status-bar').boundingBox();
   expect(output.y + output.height).toBeLessThanOrEqual(status.y);
   await toggle.click();
   await expect(editor).toBeInViewport();
+});
+
+test('tablet Documents stays a drawer and hands off focus when it docks', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await page.goto('/');
+  const sidebar = page.locator('#documents-sidebar');
+  const title = page.locator('#active-document-toggle');
+  const toggle = page.getByRole('button', { name: 'Toggle sidebar' });
+  await expect(sidebar).toBeHidden();
+  expect(
+    (await page.locator('.source-pane').boundingBox()).width,
+  ).toBeGreaterThan(720);
+  await page.setViewportSize({ width: 899, height: 800 });
+  await title.focus();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(
+    page.getByRole('button', { name: 'Switch document' }),
+  ).toBeFocused();
+  await expect(title).toBeHidden();
+  await expect(sidebar).toBeVisible();
+  await page.setViewportSize({ width: 899, height: 800 });
+  await toggle.click();
+  await expect(
+    page.getByRole('button', { name: 'Close documents' }),
+  ).toBeFocused();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.setViewportSize({ width: 899, height: 800 });
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(sidebar).toBeHidden();
+});
+
+test('short screens keep the document footer visible and trade result tabs for Find', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 230 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await page.getByRole('link', { name: 'New document' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New document' });
+  await expect(dialog.getByRole('button', { name: 'Create' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({
+    ratio: 1,
+  });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'Compiler outputs' }).click();
+  await page.getByRole('button', { name: 'Generate LST output' }).click();
+  await page.getByRole('button', { name: 'View output' }).click();
+  const tabs = page.getByRole('tablist', { name: 'Compiler results' });
+  const listing = page.locator('#panel-lst .scroller');
+  const previousHeight = (await listing.boundingBox()).height;
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await expect(tabs).toBeHidden();
+  expect((await listing.boundingBox()).height).toBeGreaterThan(previousHeight);
+  await page
+    .getByRole('searchbox', { name: 'Find in result' })
+    .fill('ITEMS[5]');
+  await expect(page.locator('#result-match-count')).toHaveText('1 / 1');
+  await page.getByRole('button', { name: 'Close find' }).click();
+  await expect(tabs).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Find', exact: true }),
+  ).toBeFocused();
 });
 
 test('compiler menu resets when widening and Macros retains readable minimum height', async ({

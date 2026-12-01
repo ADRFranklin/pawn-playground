@@ -797,7 +797,7 @@ window.PPG = (function (self) {
   function restoreDocumentActionsFocus(modal, uid) {
     modal.one('hidden.bs.modal', function () {
       if (
-        !window.matchMedia('(min-width: 768px)').matches ||
+        !window.matchMedia('(min-width: 900px)').matches ||
         $documentList.closest('[hidden]').length
       )
         return;
