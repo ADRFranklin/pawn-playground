@@ -4,11 +4,11 @@
    ========================================================================= */
 
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: 'JetBrains Mono';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/vendor/fonts/jetbrains-mono.woff2") format("woff2");
+  src: url('/vendor/fonts/jetbrains-mono.woff2') format('woff2');
 }
 
 /* ---- Reset / base -------------------------------------------------------- */
@@ -42,7 +42,8 @@
   --btn-active: #545462;
   --scrollbar: var(--btn-hover);
   --panel-radius: 8px;
-  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas", monospace;
+  --font-mono:
+    'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
 }
 
 html,
@@ -131,7 +132,7 @@ a {
 }
 
 .combined-topbar .app-navbar .toolbar::before {
-  content: "";
+  content: '';
   position: absolute;
   inset-inline-start: -10px;
   width: 1px;
@@ -285,7 +286,7 @@ a {
 }
 
 .doc-actions-toggle:hover,
-.doc-actions-toggle[aria-expanded="true"] {
+.doc-actions-toggle[aria-expanded='true'] {
   background: var(--btn-hover);
   color: var(--text);
 }
@@ -306,7 +307,7 @@ a {
   font-size: 12px;
 }
 
-.document-actions [data-doc-action="delete"] {
+.document-actions [data-doc-action='delete'] {
   color: var(--accent-err);
 }
 
@@ -323,7 +324,7 @@ a {
 }
 
 .sidebar .new-doc::before {
-  content: "+";
+  content: '+';
   font-size: 17px;
   line-height: 1;
   margin-right: 8px;
@@ -376,7 +377,10 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -398,17 +402,17 @@ a {
 }
 
 .toolbar-btn-quiet:hover:not(:disabled),
-.toolbar-btn-quiet[aria-expanded="true"] {
+.toolbar-btn-quiet[aria-expanded='true'] {
   background: var(--btn-bg);
   color: var(--text);
 }
 
-#sidebar-toggle[aria-expanded="true"]:not(:hover):not(:active) {
+#sidebar-toggle[aria-expanded='true']:not(:hover):not(:active) {
   background: transparent;
 }
 
 .toolbar-btn:disabled,
-.toolbar-btn[aria-disabled="true"] {
+.toolbar-btn[aria-disabled='true'] {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -420,7 +424,6 @@ a {
 }
 
 @keyframes pulse {
-
   0%,
   100% {
     opacity: 1;
@@ -439,7 +442,7 @@ a {
 }
 
 .compile-status::before {
-  content: "";
+  content: '';
   width: 7px;
   height: 7px;
   flex-shrink: 0;
@@ -552,7 +555,9 @@ a {
 }
 
 #source-actions-menu,
-.source-context:not(:has(#save-preview:not([hidden]), #return-diagnostic:not([hidden]))) {
+.source-context:not(
+  :has(#save-preview:not([hidden]), #return-diagnostic:not([hidden]))
+) {
   display: none;
 }
 
@@ -582,11 +587,17 @@ a {
 }
 
 @container editor-pane (width < 600px) {
-  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) #source-actions-menu {
+  .source-context:has(#save-preview:not([hidden])):has(
+      #return-diagnostic:not([hidden])
+    )
+    #source-actions-menu {
     display: inline-flex;
   }
 
-  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) .dropdown-menu {
+  .source-context:has(#save-preview:not([hidden])):has(
+      #return-diagnostic:not([hidden])
+    )
+    .dropdown-menu {
     display: none;
     position: absolute;
     min-width: max-content;
@@ -595,7 +606,10 @@ a {
     background: var(--surface);
   }
 
-  .source-context:has(#save-preview:not([hidden])):has(#return-diagnostic:not([hidden])) .dropdown-menu.show {
+  .source-context:has(#save-preview:not([hidden])):has(
+      #return-diagnostic:not([hidden])
+    )
+    .dropdown-menu.show {
     display: block;
   }
 
@@ -630,7 +644,9 @@ a {
   border-radius: var(--panel-radius);
 }
 
-.app .main .output:has(#panel-macros:not([hidden]) .macro-stepper:not([hidden])) {
+.app
+  .main
+  .output:has(#panel-macros:not([hidden]) .macro-stepper:not([hidden])) {
   --output-min: 192px;
 }
 
@@ -638,14 +654,19 @@ a {
   --result-tools-height: 32px;
 }
 
-.app .main:not(.output-docked-right) .output:not(.output-collapsed):has(.result-tools:not([hidden])) {
+.app
+  .main:not(.output-docked-right)
+  .output:not(.output-collapsed):has(.result-tools:not([hidden])) {
   min-height: calc(var(--output-min) + var(--result-tools-height));
 }
 
-.app .main:not(.output-docked-right) .output.output-overlay:has(.result-tools:not([hidden])):not(.output-collapsed) {
+.app
+  .main:not(.output-docked-right)
+  .output.output-overlay:has(.result-tools:not([hidden])):not(
+    .output-collapsed
+  ) {
   min-height: min(calc(var(--output-min) + 32px), 100%);
 }
-
 
 .app .main .output.output-overlay:not(.output-collapsed) {
   position: absolute;
@@ -698,7 +719,7 @@ a {
 }
 
 .app .main .output .separator::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 7px;
   left: calc(50% - 12px);
@@ -793,27 +814,35 @@ a {
 }
 
 .cm-s-pawn .cm-comment {
-  color: #808A9C;
+  color: #808a9c;
   font-style: normal;
 }
 
-.cm-s-pawn .cm-meta { color: #B69DF0; }
-.cm-s-pawn .cm-keyword { color: #C4A7E7; }
+.cm-s-pawn .cm-meta {
+  color: #b69df0;
+}
+.cm-s-pawn .cm-keyword {
+  color: #c4a7e7;
+}
 
 .cm-s-pawn .cm-builtin,
 .cm-s-pawn .cm-def {
-  color: #88C0D0;
+  color: #88c0d0;
   font-weight: normal;
 }
 
 .cm-s-pawn .cm-atom,
-.cm-s-pawn .cm-variable-2 { color: #E5C38B; }
-.cm-s-pawn .cm-number { color: #E8BA88; }
+.cm-s-pawn .cm-variable-2 {
+  color: #e5c38b;
+}
+.cm-s-pawn .cm-number {
+  color: #e8ba88;
+}
 
 .cm-s-pawn .cm-string,
 .cm-s-pawn .cm-string-2,
 .cm-s-pawn .cm-link {
-  color: #A8D5A2;
+  color: #a8d5a2;
   text-decoration: none;
 }
 
@@ -897,7 +926,6 @@ a {
 }
 
 @keyframes repl-slide-up {
-
   0%,
   30% {
     transform: translateY(0);
@@ -905,7 +933,6 @@ a {
 }
 
 @keyframes repl-slide-down {
-
   0%,
   30% {
     transform: translateY(-18px);
@@ -928,7 +955,7 @@ a {
   background: var(--primary-active);
 }
 
-.toolbar-btn-run[aria-disabled="true"],
+.toolbar-btn-run[aria-disabled='true'],
 .toolbar-btn-run:disabled,
 .toolbar-btn-run.compiling {
   background: var(--btn-bg);
@@ -1035,8 +1062,10 @@ a {
   transform: rotate(90deg);
 }
 
-.output-docked-right .output-collapsed:has(.result-unread) .output-toggle::after {
-  content: "";
+.output-docked-right
+  .output-collapsed:has(.result-unread)
+  .output-toggle::after {
+  content: '';
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -1161,7 +1190,7 @@ a {
   gap: 8px;
 }
 
-#wrap-lines[aria-pressed="false"] .bi {
+#wrap-lines[aria-pressed='false'] .bi {
   visibility: hidden;
 }
 
@@ -1220,12 +1249,12 @@ a {
   white-space: nowrap;
 }
 
-.shortcut-list dl > :nth-last-child(-n+2) {
+.shortcut-list dl > :nth-last-child(-n + 2) {
   border-bottom: 0;
 }
 
-.macro-btn[aria-disabled="true"] {
-  opacity: .5;
+.macro-btn[aria-disabled='true'] {
+  opacity: 0.5;
 }
 
 /* ---- Output tab bar ------------------------------------------------------- */
@@ -1253,13 +1282,19 @@ a {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  transition: color 0.12s, background 0.12s;
+  transition:
+    color 0.12s,
+    background 0.12s;
   white-space: nowrap;
 }
 
 .output-controls {
   display: flex;
   flex-shrink: 0;
+}
+
+.output:not(.output-fullscreen) #stop-execution-results {
+  display: none;
 }
 
 .output-docked-right .output-tabs .bi {
@@ -1289,12 +1324,17 @@ a {
 }
 
 .output-tabs:is(.tabs-scroll-start, .tabs-scroll-end) {
-  mask-image: linear-gradient(to right, var(--tab-start, #000), #000 12px,
-    #000 calc(100% - 12px), var(--tab-end, #000));
+  mask-image: linear-gradient(
+    to right,
+    var(--tab-start, #000),
+    #000 12px,
+    #000 calc(100% - 12px),
+    var(--tab-end, #000)
+  );
 }
 
 .result-unread::after {
-  content: "";
+  content: '';
   position: absolute;
   inset-block-start: 4px;
   inset-inline-end: 3px;
@@ -1362,7 +1402,9 @@ a {
   white-space: nowrap;
   z-index: 9999;
   opacity: 0;
-  transition: opacity 0.2s, transform 0.2s;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
   pointer-events: none;
 }
 
@@ -1452,7 +1494,9 @@ a {
   font-size: 12px;
   font-weight: 500;
   padding: 5px 14px;
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
 }
 
 #delete-doc-modal .btn-secondary:hover {
@@ -1576,7 +1620,9 @@ a {
   font-size: 12px;
   font-weight: 500;
   padding: 5px 14px;
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
 }
 
 #new-doc-modal .btn-secondary:hover {
@@ -1612,7 +1658,7 @@ a {
 
 button:focus-visible,
 a:focus-visible,
-[role="button"]:focus-visible {
+[role='button']:focus-visible {
   outline: 2px solid var(--accent);
 }
 
@@ -1690,7 +1736,7 @@ a:focus-visible,
 }
 
 .result-search button:disabled {
-  opacity: .45;
+  opacity: 0.45;
 }
 
 .copy-result {
@@ -1900,7 +1946,6 @@ a:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {
@@ -1966,7 +2011,7 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.document-picker-results button[aria-current="true"] {
+.document-picker-results button[aria-current='true'] {
   color: var(--accent);
   background: var(--selection);
 }

@@ -1,79 +1,60 @@
-/**
- * pawn-runner-worker.js
- *
- * Web Worker that wraps the Emscripten-compiled pawnrun WebAssembly module.
- * The main thread posts { id, amxBytes } and receives back
- * { id, exitCode, stdout, stderr } messages.
- *
- * stdout/stderr are captured by intercepting Emscripten's print/printErr.
- */
 'use strict';
 
-var _stdout = '';
-var _stderr = '';
+importScripts('./pawn-worker-output.js', '../wasm/pawnrun.js');
 
-importScripts('/wasm/pawnrun.js');
-
-var _runnerReady = PawnRunner({
-  locateFile: function(path) { return '/wasm/' + path; },
-  print:    function(line) { _stdout += line + '\n'; },
-  printErr: function(line) { _stderr += line + '\n'; }
+const stdout = self.createWorkerOutput();
+const stderr = self.createWorkerOutput();
+const runnerReady = PawnRunner({
+  locateFile: (path) => new URL('../wasm/' + path, self.location.href).href,
+  stdout: stdout.write,
+  stderr: stderr.write,
+}).catch((error) => {
+  self.postMessage({
+    workerFailure: 'Could not initialise the runner: ' + error,
+  });
 });
 
-self.onmessage = function(e) {
-  var msg = e.data;   /* { id, amxBytes: Uint8Array } */
+self.onmessage = async ({ data: { id, amxBytes } }) => {
+  const module = await runnerReady;
+  if (!module) return;
+  stdout.reset();
+  stderr.reset();
 
-  if (!msg.amxBytes || !msg.amxBytes.byteLength) {
+  if (!amxBytes?.byteLength) {
     self.postMessage({
-      id:       msg.id,
+      id,
       exitCode: 1,
-      stdout:   '',
-      stderr:   'No AMX bytecode to execute.\n'
+      stdout: '',
+      stderr: 'No AMX bytecode to execute.\n',
     });
     return;
   }
 
-  _runnerReady.then(function(Module) {
-    _stdout = '';
-    _stderr = '';
-
-    var amxBytes = msg.amxBytes;
-    var len = amxBytes.byteLength;
-
-    /* Allocate WASM heap space and copy the AMX bytes in. */
-    var ptr = Module._malloc(len);
-    if (!ptr) {
-      self.postMessage({
-        id:       msg.id,
-        exitCode: 1,
-        stdout:   '',
-        stderr:   'wasm_execute: malloc failed\n'
-      });
-      return;
+  try {
+    const size = amxBytes.byteLength;
+    const pointer = module._malloc(size);
+    if (!pointer)
+      throw new Error('Could not allocate memory for AMX bytecode.');
+    let exitCode;
+    try {
+      module.HEAPU8.set(amxBytes, pointer);
+      exitCode = module.ccall(
+        'wasm_execute',
+        'number',
+        ['number', 'number'],
+        [pointer, size],
+      );
+    } finally {
+      module._free(pointer);
     }
-    Module.HEAPU8.set(amxBytes, ptr);
-
-    var exitCode = Module.ccall(
-      'wasm_execute',
-      'number',
-      ['number', 'number'],
-      [ptr, len]
-    );
-
-    Module._free(ptr);
-
     self.postMessage({
-      id:       msg.id,
-      exitCode: exitCode,
-      stdout:   _stdout,
-      stderr:   _stderr
+      id,
+      exitCode,
+      stdout: stdout.text(),
+      stderr: stderr.text(),
+      truncated: stdout.truncated || stderr.truncated,
     });
-  }).catch(function(err) {
-    self.postMessage({
-      id:       msg.id,
-      exitCode: 1,
-      stdout:   '',
-      stderr:   'WASM initialisation failed: ' + err
-    });
-  });
+  } catch (error) {
+    self.postMessage({ workerFailure: 'Runner worker failed: ' + error });
+  }
 };

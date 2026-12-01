@@ -1,82 +1,133 @@
-/**
- * pawn-compiler-worker.js
- *
- * Web Worker that wraps the Emscripten-compiled pawncc WebAssembly module.
- * The main thread posts { id, source, mode } messages and receives back
- * { id, stdout, stderr, lst, asm, exitCode } messages.
- *
- * mode:
- *   0 — LST (default)
- *   1 — LST only
- *   2 — ASM
- *   3 — Macros (LST + -m substitution output)
- *
- * stdout/stderr are captured by intercepting Emscripten's print/printErr.
- */
 'use strict';
 
-var _stdout = '';
-var _stderr = '';
+importScripts('./pawn-worker-output.js', '../wasm/pawncc.js');
 
-importScripts('/wasm/pawncc.js');
+const stdout = self.createWorkerOutput();
+const stderr = self.createWorkerOutput();
+const artifactLimits = new Map([
+  ['/output.lst', 1024 * 1024],
+  ['/output.asm', 1024 * 1024],
+  ['/output.amx', 8 * 1024 * 1024],
+]);
+const encoder = new TextEncoder();
+const maxSourceBytes = 2 * 1024 * 1024;
+const artifactLimit = new Error('Compiler artifact limit reached.');
 
-var _compilerReady = PawnCompiler({
-  // Override path resolution: pawncc.js is loaded via importScripts so
-  // self.location points to this worker file (/js/…), not to pawncc.js.
-  // Without this, Emscripten would look for pawncc.wasm in /js/ → 404.
-  locateFile: function(path) { return '/wasm/' + path; },
-  print: function(line) { _stdout += line + '\n'; },
-  printErr: function(line) { _stderr += line + '\n'; }
-});
-
-self.onmessage = function(e) {
-  var msg = e.data;          // { id, source, mode }
-
-  _compilerReady.then(function(Module) {
-    _stdout = '';
-    _stderr = '';
-
-    /* Clear stale output files that may linger in MEMFS. */
-    try { Module.FS.unlink('/output.lst'); } catch(_) {}
-    try { Module.FS.unlink('/output.asm'); } catch(_) {}
-    try { Module.FS.unlink('/output.amx'); } catch(_) {}
-
-    /* Call the exported entry point.
-     * Pass Module.lengthBytesUTF8 for the byte count so non-ASCII chars
-     * (e.g. em-dash in comments) are counted correctly.  The C side now uses
-     * strlen() too, so this is belt-and-suspenders. */
-    var exitCode = Module.ccall(
-      'wasm_compile',
-      'number',
-      ['string', 'number', 'number'],
-      [msg.source, Module.lengthBytesUTF8(msg.source), msg.mode || 0]
-    );
-
-    var lst = '', asm = '';
-    var amxBytes = null;
-    try { lst = Module.FS.readFile('/output.lst', { encoding: 'utf8' }); } catch(_) {}
-    try { asm = Module.FS.readFile('/output.asm', { encoding: 'utf8' }); } catch(_) {}
-    /* Read AMX binary (Uint8Array) — only present when compile succeeded. */
-    try { amxBytes = Module.FS.readFile('/output.amx'); } catch(_) {}
-
+const compilerReady = PawnCompiler({
+  locateFile: (path) => new URL('../wasm/' + path, self.location.href).href,
+  stdout: stdout.write,
+  stderr: stderr.write,
+})
+  .then((module) => {
+    const write = module.FS.write;
+    module.FS.write = function (
+      stream,
+      buffer,
+      offset,
+      length,
+      position,
+      ...rest
+    ) {
+      const limit = artifactLimits.get(stream.path);
+      if (limit && (position ?? stream.position) + length > limit)
+        throw artifactLimit;
+      return write.call(
+        this,
+        stream,
+        buffer,
+        offset,
+        length,
+        position,
+        ...rest,
+      );
+    };
+    return module;
+  })
+  .catch((error) => {
     self.postMessage({
-      id:       msg.id,
-      exitCode: exitCode,
-      stdout:   _stdout,
-      stderr:   _stderr,
-      lst:      lst,
-      asm:      asm,
-      amxBytes: amxBytes   /* Uint8Array or null */
-    });
-  }).catch(function(err) {
-    self.postMessage({
-      id:       msg.id,
-      exitCode: 1,
-      stdout:   '',
-      stderr:   'WASM initialisation failed: ' + err,
-      lst:      '',
-      asm:      '',
-      amxBytes: null
+      workerFailure: 'Could not initialise the compiler: ' + error,
     });
   });
+
+function readArtifact(fs, name, encoding) {
+  const path = '/output.' + name;
+  if (!fs.analyzePath(path).exists) return encoding === 'utf8' ? '' : null;
+  if (fs.stat(path).size > artifactLimits.get(path)) throw artifactLimit;
+  return fs.readFile(path, { encoding });
+}
+
+self.onmessage = async ({ data: { id, source, mode } }) => {
+  const module = await compilerReady;
+  if (!module) return;
+  stdout.reset();
+  stderr.reset();
+
+  const bytes = source.length <= maxSourceBytes ? encoder.encode(source) : null;
+  if (!bytes || bytes.length > maxSourceBytes) {
+    self.postMessage({
+      id,
+      exitCode: 1,
+      stdout: '',
+      stderr: 'Pawn source exceeds the 2 MiB compiler input limit.',
+      lst: '',
+      asm: '',
+      amxBytes: null,
+      sourceLimit: true,
+    });
+    return;
+  }
+
+  try {
+    // ccall places string arguments on the WASM stack. Use the heap for source files.
+    const pointer = module._malloc(bytes.length + 1);
+    if (!pointer) throw new Error('Could not allocate memory for Pawn source.');
+    let exitCode;
+    try {
+      module.HEAPU8.set(bytes, pointer);
+      module.HEAPU8[pointer + bytes.length] = 0;
+      exitCode = module.ccall(
+        'wasm_compile',
+        'number',
+        ['number', 'number', 'number'],
+        [pointer, bytes.length, mode || 0],
+      );
+    } finally {
+      module._free(pointer);
+    }
+    const lst = readArtifact(module.FS, 'lst', 'utf8');
+    const asm = readArtifact(module.FS, 'asm', 'utf8');
+    const amxBytes =
+      exitCode === 0 ? readArtifact(module.FS, 'amx', 'binary') : null;
+    self.postMessage(
+      {
+        id,
+        exitCode,
+        stdout: stdout.text(),
+        stderr: stderr.text(),
+        lst,
+        asm,
+        amxBytes,
+        truncated: stdout.truncated || stderr.truncated,
+      },
+      amxBytes ? [amxBytes.buffer] : [],
+    );
+  } catch (error) {
+    if (error === artifactLimit) {
+      self.postMessage({
+        id,
+        exitCode: 1,
+        stdout: stdout.text(),
+        stderr:
+          stderr.text() +
+          '\nGenerated compiler output exceeds the artifact limit.\n',
+        lst: '',
+        asm: '',
+        amxBytes: null,
+        artifactLimit: true,
+        truncated: stdout.truncated || stderr.truncated,
+      });
+    } else {
+      self.postMessage({ workerFailure: 'Compiler worker failed: ' + error });
+    }
+  }
 };
