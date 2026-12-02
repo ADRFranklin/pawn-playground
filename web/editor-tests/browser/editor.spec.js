@@ -1382,6 +1382,21 @@ test('open.mp services exposes the same links and keyboard behavior on desktop a
   await expect(trigger).toHaveCount(0);
 });
 
+test('the Share icon renders without the icon font', async ({ page }) => {
+  await page.route('**/vendor/bootstrap-icons.css', (route) => route.abort());
+  await page.goto('/');
+  const share = page.getByRole('button', { name: 'Share code via link' });
+  const icon = share.locator('svg');
+  await expect(icon).toBeVisible();
+  const box = await icon.boundingBox();
+  expect(box.width).toBe(14);
+  expect(box.height).toBe(14);
+  await expect(icon.locator('path')).toHaveCSS(
+    'fill',
+    await share.evaluate((button) => getComputedStyle(button).color),
+  );
+});
+
 test('the topbar keeps Share and services together and preserves focus across layouts', async ({
   page,
 }) => {
